@@ -76,30 +76,38 @@ const COPY: Record<Lang, { p1: ReactNode; p2: ReactNode }> = {
 export function AboutPanel({
   onClose,
   onCredits,
+  onAwards,
   onChangelog,
   returnTo,
 }: {
   onClose: () => void
   onCredits: () => void
+  onAwards: () => void
   onChangelog: () => void
   /** Set when About REPLACES one of its mini windows (the return leg of the
    *  swap): the dark backdrop must stand instantly — a fade-from-zero
    *  would flash the story scene at full strength between the dialogs.
    *  The value names WHICH foot toggle opened it, so focus goes back to the
    *  control the visitor actually pressed, not the panel's close button. */
-  returnTo?: 'credits' | 'changelog'
+  returnTo?: 'credits' | 'awards' | 'changelog'
 }) {
   const lang = useLang()
   const t = STRINGS[lang]
   const copy = COPY[lang]
   const closeRef = useRef<HTMLButtonElement>(null)
   const creditsRef = useRef<HTMLButtonElement>(null)
+  const awardsRef = useRef<HTMLButtonElement>(null)
   const changelogRef = useRef<HTMLButtonElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
   const instant = returnTo !== undefined
 
   useEffect(() => {
-    const back = returnTo === 'changelog' ? changelogRef.current : creditsRef.current
+    const back =
+      returnTo === 'changelog'
+        ? changelogRef.current
+        : returnTo === 'awards'
+          ? awardsRef.current
+          : creditsRef.current
     ;((instant ? back : closeRef.current) ?? closeRef.current)?.focus()
     // Mount-only: `returnTo` is fixed for a given open (About remounts on
     // every open — SiteNav conditional-renders it).
@@ -161,9 +169,8 @@ export function AboutPanel({
 
         <footer className={styles.foot}>
           <div className={styles.footRow}>
-            {/* Three tracks (Martin): Credits hard-left, the profile links
-                hard-right, and Changelog CENTERED in the gap between them —
-                hence a grid, not the old two-group space-between. */}
+            {/* Credits hard-left, the profile links hard-right, and Awards +
+                Changelog spread evenly in the gap between them. */}
             <button
               ref={creditsRef}
               type="button"
@@ -174,9 +181,18 @@ export function AboutPanel({
               {t.credits}
             </button>
             <button
+              ref={awardsRef}
+              type="button"
+              className={styles.creditsToggle}
+              onClick={onAwards}
+              aria-haspopup="dialog"
+            >
+              {t.awards}
+            </button>
+            <button
               ref={changelogRef}
               type="button"
-              className={`${styles.creditsToggle} ${styles.changelogToggle}`}
+              className={styles.creditsToggle}
               onClick={onChangelog}
               aria-haspopup="dialog"
             >

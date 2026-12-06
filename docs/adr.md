@@ -4,6 +4,18 @@ Short, dated records of *why*. Newest on top. Detail in the linked history/notes
 
 ---
 
+### ADR-098 — About gains an Awards mini window between Credits and Changelog (2026-12-06)
+The About foot now reads Credits · Awards · Changelog · profile links, spread evenly on one line (on phones
+under 480 px the profile links drop to a second line, right-aligned); Changelog no longer sits dead centre.
+Awards opens its own dialog that REPLACES About, like its siblings, and Escape returns focus to the Awards
+toggle. It lists four awards from `src/data/awards.ts`, each a card linking the gallery's own page for this
+site, with the certificate scaled down (`public/awards/*.jpg`, ~12–16 kB each, reserved size, lazy):
+CSS Winner Star (28 Oct 2026, score 7.5/10), Design Nominees Site of the Day (31 Oct), Astonishing Awards
+Project of the Day (1 Nov; design 83 · usability 80 · technology 84 of 100), CSS Light Featured of the Day
+(3 Nov). Names follow the certificates' wording; scores are only shown where the gallery's page shows them.
+A plain gallery listing (accepted, scored above a threshold) is not an award and stays out. The toggle
+reads "Awards" in both languages, matching Credits and Changelog; the window's copy is translated.
+
 ### ADR-097 — Kuchyně and Rodokmen swap places in the Work list (2026-11-24)
 Kuchyně moves to 3rd and Rodokmen to 5th, so the panel's first row on desktop holds Trellis-2-local, RR Fyzio
 centrum and Kuchyně (two playing clips). Order: Trellis-2-local 1, RR Fyzio centrum 2, Kuchyně 3, RL Lab 4,

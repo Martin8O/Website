@@ -7,6 +7,7 @@ import { setLang } from '../i18n/langStore'
 import { STRINGS } from '../i18n/strings'
 import { AboutPanel } from './AboutPanel'
 import { CreditsPopup } from './CreditsPopup'
+import { AwardsPopup } from './AwardsPopup'
 import { ChangelogPopup } from './ChangelogPopup'
 import { ChunkBoundary } from './ChunkBoundary'
 import styles from './SiteNav.module.css'
@@ -28,17 +29,17 @@ const WorkPanel = lazy(() => import('./WorkPanel').then((m) => ({ default: m.Wor
 export function SiteNav() {
   const lang = useLang()
   const t = STRINGS[lang]
-  // 'credits' and 'changelog' are mini windows opened FROM about — each
+  // 'credits', 'awards' and 'changelog' are mini windows opened FROM about — each
   // replaces the about panel (Martin: the licences must not show next to the
   // about-me copy), so only one dialog stands at a time. Closing one returns
   // to about.
-  const [open, setOpen] = useState<'work' | 'about' | 'credits' | 'changelog' | null>(null)
+  const [open, setOpen] = useState<'work' | 'about' | 'credits' | 'awards' | 'changelog' | null>(null)
   // About↔mini-window is a SWAP, not a fresh open: the returning About must
   // skip its backdrop fade-in, or the story scene flashes at full strength for
   // a frame between the two dark overlays (Martin's catch — same reason those
   // overlays never animate their backdrop at all). The value also names which
   // foot toggle to hand focus back to.
-  const returning = useRef<'credits' | 'changelog' | undefined>(undefined)
+  const returning = useRef<'credits' | 'awards' | 'changelog' | undefined>(undefined)
   const workRef = useRef<HTMLButtonElement>(null)
   const aboutRef = useRef<HTMLButtonElement>(null)
 
@@ -158,6 +159,10 @@ export function SiteNav() {
             returning.current = 'credits'
             setOpen('credits')
           }}
+          onAwards={() => {
+            returning.current = 'awards'
+            setOpen('awards')
+          }}
           onChangelog={() => {
             returning.current = 'changelog'
             setOpen('changelog')
@@ -165,6 +170,7 @@ export function SiteNav() {
         />
       )}
       {open === 'credits' && <CreditsPopup onClose={() => setOpen('about')} />}
+      {open === 'awards' && <AwardsPopup onClose={() => setOpen('about')} />}
       {open === 'changelog' && <ChangelogPopup onClose={() => setOpen('about')} />}
       {open === 'work' && (
         // Deploy skew can 404 the lazy chunk hours after page load — tell the

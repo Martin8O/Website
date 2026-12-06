@@ -169,18 +169,22 @@
   border-top: 1px solid color-mix(in srgb, var(--fg) 8%, transparent);
 }
 
-/* Three tracks: the quiet Credits toggle hard-left, the profile links
-   hard-right, and Changelog floating in the middle track — `1fr` + a centred
-   item puts it dead centre of the gap, whatever the two ends measure. */
+/* The quiet toggles (Credits · Awards · Changelog) and the profile links,
+   spread evenly across one line. When a narrow phone can't fit them all, the
+   profile links drop to their own line, right-aligned under the toggles. */
 .footRow {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.8rem;
+  justify-content: space-between;
+  gap: 0.6rem 0.8rem;
 }
 
-.changelogToggle {
-  justify-self: center;
+@media (max-width: 479px) {
+  .links {
+    flex-basis: 100%;
+    justify-content: flex-end;
+  }
 }
 
 .links {

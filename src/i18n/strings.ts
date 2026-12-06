@@ -40,6 +40,8 @@ export type UiStrings = {
   aboutCta: string
   profiles: string
   credits: string
+  awards: string
+  awardsBody: string
   creditsBody: string
   changelog: string
   changelogBody: string
@@ -102,6 +104,8 @@ export const STRINGS: Record<Lang, UiStrings> = {
     aboutCta: 'Get in touch →',
     profiles: 'Profiles',
     credits: 'Credits',
+    awards: 'Awards',
+    awardsBody: 'What web-design galleries have awarded this site:',
     creditsBody: '3D aircraft — based on Sketchfab originals (modified), under CC BY 4.0:',
     changelog: 'Changelog',
     changelogBody: 'How this site was built, straight from its GitHub history:',
@@ -146,6 +150,8 @@ export const STRINGS: Record<Lang, UiStrings> = {
     aboutCta: 'Ozvěte se →',
     profiles: 'Profily',
     credits: 'Credits',
+    awards: 'Awards',
+    awardsBody: 'Co tomuhle webu udělily webdesignové galerie:',
     creditsBody: '3D letadla — vychází ze Sketchfab originálů (upraveno), pod CC BY 4.0:',
     changelog: 'Changelog',
     changelogBody: 'Jak tenhle web vznikal – přímo podle jeho historie na GitHubu:',
