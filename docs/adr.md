@@ -4,6 +4,19 @@ Short, dated records of *why*. Newest on top. Detail in the linked history/notes
 
 ---
 
+### ADR-099 — Dependency security pass; installs take only versions at least 7 days old (2026-12-06)
+`.npmrc` sets `min-release-age=7`, so npm never resolves a version younger than a week. Each flagged library
+moved on its own commit, verified by a clean reinstall from the lockfile plus the full gate; the built site
+stayed byte-identical except one reordered font-preload line (postcss step), and the final production build
+was driven start to finish (story to the contact, Work, About, Credits, Awards, Changelog; no errors).
+Moved: vitest 4.1.12 (with @vitest/mocker), baseline-browser-mapping 2.11.40, brace-expansion 1.1.22 / 5.1.0,
+browserslist 4.29.6, cross-spawn 7.1.2, js-yaml 4.3.2, nanoid 3.3.20, postcss 8.5.34 with source-map-js 1.2.4
+(postcss requires it), typescript-eslint 8.74.0, vite 6.4.5. vite and vitest are now pinned exactly.
+typescript-eslint 8.74.0 replaces the dashboard's minimatch 11.0.10 jump: it brings minimatch 11.0.9, which
+clears both listed advisories without a major jump on our side. Left: one LOW advisory in that minimatch
+(GHSA-3924-r96c-gp9w), fixed in 11.0.10, which is not yet 7 days old — a lint-time tool, not shipped to
+visitors. Major upgrades without advisories (React 19, three, TypeScript 7, ESLint 10…) are out of scope.
+
 ### ADR-098 — About gains an Awards mini window between Credits and Changelog (2026-12-06)
 The About foot now reads Credits · Awards · Changelog · profile links, spread evenly on one line (on phones
 under 480 px the profile links drop to a second line, right-aligned); Changelog no longer sits dead centre.
