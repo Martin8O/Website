@@ -4,6 +4,16 @@ Short, dated records of *why*. Newest on top. Detail in the linked history/notes
 
 ---
 
+### ADR-100 — minimatch 11.0.10 taken one hour before the 7-day mark (2026-12-07)
+Clears the last advisory left by ADR-099 (GHSA-3924-r96c-gp9w, LOW, lint-time only). The fix was 6 days 23 hours
+old, so the one install that took it allowed 6 days instead of 7; `.npmrc` keeps `min-release-age=7` for everything
+else. Accepted because the change was read first: one function's options copy loses its prototype and the
+no-options path shares an empty object — nothing else in the code, no new dependencies, no install scripts,
+published by the same maintainer through a trusted publisher with provenance, and the lockfile hash matches the
+reviewed tarball. Lockfile-only change (typescript-eslint stays 8.74.0); clean reinstall plus the full gate are
+green, `npm audit` reports 0, and the built site is byte-identical except the font-preload line that also moved
+in ADR-099.
+
 ### ADR-099 — Dependency security pass; installs take only versions at least 7 days old (2026-12-06)
 `.npmrc` sets `min-release-age=7`, so npm never resolves a version younger than a week. Each flagged library
 moved on its own commit, verified by a clean reinstall from the lockfile plus the full gate; the built site
