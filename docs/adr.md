@@ -4,6 +4,20 @@ Short, dated records of *why*. Newest on top. Detail in the linked history/notes
 
 ---
 
+### ADR-101 — Replies go out from the contact address through Resend; receiving stays on Cloudflare (2026-12-09)
+Mail to `martin@svobodamartin.dev` is only forwarded (ADR-026 item 4), so a reply left from the mailbox it landed
+in. Now the domain is also a verified sending domain at **Resend** (free tier: 100 a day, 3,000 a month), and the
+mail apps send through its SMTP relay (`smtp.resend.com`, 465 TLS) under that address, each device with its own key.
+DNS adds only Resend's DKIM key (`resend._domainkey`) and its two return-path names (`send`, `rsend`, DNS only); the
+root SPF, the Cloudflare MX and DMARC `p=reject` are untouched, and DKIM signs as the domain itself, so DMARC passes
+on alignment. Resend's **receiving stays off** — it would add a root MX and take mail away from Email Routing.
+Open and click tracking stay off. A test message arrived clean with DKIM, SPF and DMARC passing.
+Rejected: **Gmail "Send mail as"** through an outside server (Google retires it for such addresses in January 2027);
+**Brevo** (its free plan adds an open-tracking pixel and a List-Unsubscribe header to every message, even plain
+text, and cannot turn them off, so receiving mailboxes flag replies as mailing-list mail — its DNS records were
+removed again); **Cloudflare's own sending** (free only to verified addresses); **a paid mailbox** (not needed).
+The forward target recorded in ADR-026 was also corrected.
+
 ### ADR-100 — minimatch 11.0.10 taken one hour before the 7-day mark (2026-12-07)
 Clears the last advisory left by ADR-099 (GHSA-3924-r96c-gp9w, LOW, lint-time only). The fix was 6 days 23 hours
 old, so the one install that took it allowed 6 days instead of 7; `.npmrc` keeps `min-release-age=7` for everything
@@ -2008,8 +2022,9 @@ The launch pass. The decisions:
    is dropped.
 4. **Domain + email both on Cloudflare (DNS stays there), not moved to Vercel.** Web: `CNAME → cname.vercel-dns.com` for
    apex + `www`, **proxy OFF (grey cloud)** so Vercel issues its own cert (orange-cloud proxy + Vercel SSL conflict).
-   Email: Cloudflare **Email Routing** (free) forwards `martin@svobodamartin.dev` → Martin's Gmail — no mail server, no
-   data stored. *Why:* Martin already runs the domain on Cloudflare; both are free records there and web (CNAME) + mail
+   Email: Cloudflare **Email Routing** (free) forwards `martin@svobodamartin.dev` → Martin's personal mailbox — no mail
+   server, no data stored. (Sending *from* the address: ADR-101.) *Why:* Martin already runs the domain on
+   Cloudflare; both are free records there and web (CNAME) + mail
    (MX) are independent.
 
 ### ADR-025 — B5: SEO/social meta + a branded OG image rendered from the site's own DNA; safe-area via `env()`; a11y already carried by C2/C4 (2026-07-08)
