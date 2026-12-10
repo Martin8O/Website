@@ -164,6 +164,7 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
     // the function (`changelog.test.ts` asserts the CS overlay differs).
     title: 'A language tutor’s website, in three languages',
     body: 'AlexStudy: the new website of a tutor who teaches English and Russian online, replacing her old WordPress site — in Czech, English and Russian, with a free adaptive English level test in the browser. Twelve days from the first commit to the launch on its own domain.',
+    link: { href: `${REPO}/commit/fdb7448fc3413103a02992d42748ef015d13d031`, display: 'fdb7448' },
   },
 ]
 
