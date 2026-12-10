@@ -62,7 +62,7 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
     id: 'unplottable',
     date: '2026-08-02',
     title: 'The work list outgrows the five apps',
-    body: 'Unplottable joins the portfolio: a 124,642-word novel an AI wrote inside a system built for it, in English and Russian.',
+    body: 'Unplottable: a 124,642-word novel an AI wrote inside a system built for it, in English and Russian.',
     link: { href: `${REPO}/commit/b28708dcb0592e7295a708557b0205e1cdb9f0ff`, display: 'b28708d' },
   },
   {
@@ -80,7 +80,7 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
     // translate — so the English one carries the function, the same split
     // Bouřky uses.
     title: 'A second novel, written in Czech',
-    body: 'A second AI-written novel joins the work list: 53,470 words of original Czech science fiction, written in two days on the machinery Unplottable proved.',
+    body: 'A second AI-written novel: 53,470 words of original Czech science fiction, written in two days on the machinery Unplottable proved.',
     link: { href: `${REPO}/commit/7ff8f712887fc391179a052534bc2c6468a8c724`, display: '7ff8f71' },
   },
   {
@@ -90,7 +90,7 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
     // repository's own Czech rendering of it — and the English one the
     // function, because `changelog.test.ts` asserts the CS overlay differs.
     title: 'A third novel, and the first written in Russian',
-    body: 'A third AI-written novel joins the work list: 108,423 words of Harry Potter romantic comedy, written natively in Russian across thirty-five chapters, each one read end to end by a reviewer who did not write it.',
+    body: 'A third AI-written novel: 108,423 words of Harry Potter romantic comedy, written natively in Russian across thirty-five chapters, each one read end to end by a reviewer who did not write it.',
     link: { href: `${REPO}/commit/1873fb821a007677ad3d5c5aa5928d2c0f2db848`, display: '1873fb8' },
   },
   {
@@ -99,7 +99,7 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
     // The Bouřky split again: the Czech title carries the name, the English
     // one the function (`changelog.test.ts` asserts the CS overlay differs).
     title: 'A kite forecast that picks the kite',
-    body: 'Kite Season joins the work list: six weather models averaged into one verdict for a Sicilian lagoon, with the kite chosen from your own bag, an hour-by-hour forecast up to three days ahead and the whole week at a glance. A single HTML file, no backend.',
+    body: 'Kite Season: six weather models averaged into one verdict for a Sicilian lagoon, with the kite chosen from your own bag, an hour-by-hour forecast up to three days ahead and the whole week at a glance. A single HTML file, no backend.',
 
     link: { href: `${REPO}/commit/fcedcdb5c023458ec6e4bf451bfba1dd99aeb426`, display: 'fcedcdb' },
   },
@@ -109,7 +109,7 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
     // The Bouřky split: the Czech title carries the name, the English one
     // the function (`changelog.test.ts` asserts the CS overlay differs).
     title: 'A clinic’s website, rebuilt from scratch',
-    body: 'RR Fyzio centrum joins the work list: a physiotherapy clinic in Kolín under a new name, on a new site that replaces the one I built for it in 2022 — a drawing of the body that answers “where does it hurt?”, every therapy on its own page, and not one old address lost.',
+    body: 'RR Fyzio centrum: a physiotherapy clinic in Kolín under a new name, on a new site that replaces the one I built for it in 2022 — a drawing of the body that answers “where does it hurt?”, every therapy on its own page, and not one old address lost.',
     link: { href: `${REPO}/commit/9abdb14a22ca8cb94d490956b923bfce45473b99`, display: '9abdb14' },
   },
   {
@@ -118,7 +118,7 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
     // The Bouřky split: the Czech title carries the name, the English one
     // the function (`changelog.test.ts` asserts the CS overlay differs).
     title: 'A Swiss Army knife for a space game',
-    body: 'ED Multitool joins the work list: routes, trade, services, gear, politics, stats, earnings and missions for Elite Dangerous, across a faithful copy of the Milky Way. Five days from the first commit to a public release.',
+    body: 'ED Multitool: routes, trade, services, gear, politics, stats, earnings and missions for Elite Dangerous, across a faithful copy of the Milky Way. Five days from the first commit to a public release.',
     link: { href: `${REPO}/commit/243c9a6a8f248762b752ded395fcaa3ef7db3e8f`, display: '243c9a6' },
   },
   {
@@ -127,7 +127,7 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
     // The Bouřky split: the Czech title carries the name, the English one
     // the function (`changelog.test.ts` asserts the CS overlay differs).
     title: 'A family tree that cites its sources',
-    body: 'Rodokmen joins the work list: a family history built from Czech and Moravian parish registers, every fact with its level of evidence and a citation to the page of the register, drawn as a family chart, a fan of ancestors, a map and a timeline. The real family stays private; the public demo shows an invented one. Three days from the first commit.',
+    body: 'Rodokmen: a family history built from Czech and Moravian parish registers, every fact with its level of evidence and a citation to the page of the register, drawn as a family chart, a fan of ancestors, a map and a timeline. The real family stays private; the public demo shows an invented one. Three days from the first commit.',
     link: { href: `${REPO}/commit/597edd296ecc305d4946af7f3efdd6dfa30ee09b`, display: '597edd2' },
   },
   // Both added the same day; Kuchyně first — it was built first (10 – 11 Nov,
@@ -138,14 +138,14 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
     // The Bouřky split: the Czech title carries the name, the English one
     // the function (`changelog.test.ts` asserts the CS overlay differs).
     title: 'A kitchen that builds itself',
-    body: 'Kuchyně joins the work list: a demo website for a joinery workshop that opens on the kitchen assembling itself in an empty room, rendered in Blender, with every part checked to land exactly. Two days from the first commit.',
+    body: 'Kuchyně: a demo website for a joinery workshop that opens on the kitchen assembling itself in an empty room, rendered in Blender, with every part checked to land exactly. Two days from the first commit.',
     link: { href: `${REPO}/commit/15304e6ee8a698ee68c758e99c855ee9ded74f3d`, display: '15304e6' },
   },
   {
     id: 'talksubs',
     date: '2026-11-21',
     title: 'Lecture subtitles, made on your own PC',
-    body: 'TalkSubs joins the work list: a Windows app that turns English lecture recordings into timed subtitles for a translator or finished English ones, with an editor to check and translate them while you listen. Nothing leaves the computer. Four days from the first commit to a public release.',
+    body: 'TalkSubs: a Windows app that turns English lecture recordings into timed subtitles for a translator or finished English ones, with an editor to check and translate them while you listen. Nothing leaves the computer. Four days from the first commit to a public release.',
     link: { href: `${REPO}/commit/15304e6ee8a698ee68c758e99c855ee9ded74f3d`, display: '15304e6' },
   },
   {
@@ -154,8 +154,16 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
     // The Bouřky split: the Czech title carries the name, the English one
     // the function (`changelog.test.ts` asserts the CS overlay differs).
     title: 'One photo in, a 3D model out',
-    body: "Trellis-2-local joins the work list: a textured 3D model and a print-ready file from a single photo, locally on one GPU and fully offline. Its own GUI adds five quality levels, three tries side by side, re-making one part of a model without touching the rest, and batches of several models in a row, overnight if need be. Built on the open-source foundations of Microsoft's TRELLIS.2. Eight days from the first commit to a public release.",
+    body: "Trellis-2-local: a textured 3D model and a print-ready file from a single photo, locally on one GPU and fully offline. Its own GUI adds five quality levels, three tries side by side, re-making one part of a model without touching the rest, and batches of several models in a row, overnight if need be. Built on the open-source foundations of Microsoft's TRELLIS.2. Eight days from the first commit to a public release.",
     link: { href: `${REPO}/commit/db345e3a8bdbda03c45adf2ba3d04aaef152fe66`, display: 'db345e3' },
+  },
+  {
+    id: 'alexstudy',
+    date: '2026-12-10',
+    // The Bouřky split: the Czech title carries the name, the English one
+    // the function (`changelog.test.ts` asserts the CS overlay differs).
+    title: 'A language tutor’s website, in three languages',
+    body: 'AlexStudy: the new website of a tutor who teaches English and Russian online, replacing her old WordPress site — in Czech, English and Russian, with a free adaptive English level test in the browser. Twelve days from the first commit to the launch on its own domain.',
   },
 ]
 
@@ -175,7 +183,7 @@ const CHANGELOG_COPY_CS: Record<string, Pick<ChangelogEntry, 'title' | 'body'>> 
   },
   unplottable: {
     title: 'Seznam prací přerostl pět aplikací',
-    body: 'K portfoliu přibyla Unplottable: román o 124 642 slovech, který napsala AI uvnitř systému postaveného přesně pro to, anglicky i rusky.',
+    body: 'Unplottable: román o 124 642 slovech, který napsala AI uvnitř systému postaveného přesně pro to, anglicky i rusky.',
   },
   bourky: {
     title: 'Hlídač bouřek',
@@ -183,39 +191,43 @@ const CHANGELOG_COPY_CS: Record<string, Pick<ChangelogEntry, 'title' | 'body'>> 
   },
   'den-ktery-se-nestal': {
     title: 'Den, který se nestal',
-    body: 'K seznamu prací přibyl druhý román od AI: 53 470 slov původní české sci-fi, napsaných za dva dny na stroji, který prověřila Unplottable.',
+    body: 'Druhý román od AI: 53 470 slov původní české sci-fi, napsaných za dva dny na stroji, který prověřila Unplottable.',
   },
   'out-of-their-minds': {
     title: 'Nejsou při smyslech',
-    body: 'K seznamu prací přibyl třetí román od AI: 108 423 slov romantické komedie ze světa Harryho Pottera, napsané rovnou rusky v pětatřiceti kapitolách, z nichž každou od začátku do konce přečetl recenzent, který ji nepsal.',
+    body: 'Třetí román od AI: 108 423 slov romantické komedie ze světa Harryho Pottera, napsané rovnou rusky v pětatřiceti kapitolách, z nichž každou od začátku do konce přečetl recenzent, který ji nepsal.',
   },
   kiteseason: {
     title: 'Kite Season',
-    body: 'K seznamu prací přibyla předpověď pro kitesurfing. Ze šesti meteorologických modelů pro lagunu na Sicílii složí jednu jasnou odpověď: kdy vyrazit a s jakým kitem z vlastní výbavy. Nabídne i předpověď hodinu po hodině až na tři dny dopředu a přehled celého týdne. Vejde se do jediného souboru HTML a nepotřebuje server.',
+    body: 'Předpověď pro kitesurfing. Ze šesti meteorologických modelů pro lagunu na Sicílii složí jednu jasnou odpověď: kdy vyrazit a s jakým kitem z vlastní výbavy. Nabídne i předpověď hodinu po hodině až na tři dny dopředu a přehled celého týdne. Vejde se do jediného souboru HTML a nepotřebuje server.',
   },
   rrfyzio: {
     title: 'RR Fyzio centrum',
-    body: 'K seznamu prací přibyl web fyzioterapeutického centra v Kolíně, které dostalo nový název. Nahradil web, který jsem mu postavil v roce 2022: kresba těla odpoví na otázku „Kde vás to bolí?“, každá terapie má vlastní stránku a žádná stará adresa se neztratila.',
+    body: 'Web fyzioterapeutického centra v Kolíně, které dostalo nový název. Nahradil web, který jsem mu postavil v roce 2022: kresba těla odpoví na otázku „Kde vás to bolí?“, každá terapie má vlastní stránku a žádná stará adresa se neztratila.',
   },
   rodokmen: {
     title: 'Rodokmen',
-    body: 'K seznamu prací přibyl rodokmen postavený z českých a moravských matrik: každý údaj s mírou doložení a odkazem na stránku matriky, a k tomu schéma rodiny, vějíř předků, mapa i časová osa. Skutečná rodina zůstává soukromá; veřejná ukázka předvádí vymyšlenou. Od prvního commitu za tři dny.',
+    body: 'Rodokmen postavený z českých a moravských matrik: každý údaj s mírou doložení a odkazem na stránku matriky, a k tomu schéma rodiny, vějíř předků, mapa i časová osa. Skutečná rodina zůstává soukromá; veřejná ukázka předvádí vymyšlenou. Od prvního commitu za tři dny.',
   },
   talksubs: {
     title: 'TalkSubs',
-    body: 'K seznamu prací přibyla aplikace pro Windows, která z nahrávek anglických přednášek udělá časované titulky pro překladatele i hotové anglické, s editorem, ve kterém je při poslechu zkontrolujete a přeložíte. Nic neopustí počítač. Od prvního commitu k veřejnému vydání za čtyři dny.',
+    body: 'Aplikace pro Windows, která z nahrávek anglických přednášek udělá časované titulky pro překladatele i hotové anglické, s editorem, ve kterém je při poslechu zkontrolujete a přeložíte. Nic neopustí počítač. Od prvního commitu k veřejnému vydání za čtyři dny.',
   },
   kuchyne: {
     title: 'Kuchyně',
-    body: 'K seznamu prací přibyl ukázkový web pro truhlářství, který začíná animací: v prázdné místnosti se sama složí kuchyň, vyrenderovaná v Blenderu, a každý díl dosedne přesně na své místo. Od prvního commitu za dva dny.',
+    body: 'Ukázkový web pro truhlářství, který začíná animací: v prázdné místnosti se sama složí kuchyň, vyrenderovaná v Blenderu, a každý díl dosedne přesně na své místo. Od prvního commitu za dva dny.',
   },
   trellis: {
     title: 'Trellis-2-local',
-    body: 'K seznamu prací přibyl Trellis-2-local: z jediné fotky otexturovaný 3D model a soubor pro 3D tisk, lokálně na jedné GPU a zcela offline. Vlastní GUI přidává pět úrovní kvality, tři pokusy vedle sebe, předělání jedné části modelu beze změny zbytku a dávky více modelů za sebou, třeba přes noc. Staví na open-source základech TRELLIS.2 od Microsoftu. Od prvního commitu k veřejnému vydání za osm dní.',
+    body: 'Z jediné fotky otexturovaný 3D model a soubor pro 3D tisk, lokálně na jedné GPU a zcela offline. Vlastní GUI přidává pět úrovní kvality, tři pokusy vedle sebe, předělání jedné části modelu beze změny zbytku a dávky více modelů za sebou, třeba přes noc. Staví na open-source základech TRELLIS.2 od Microsoftu. Od prvního commitu k veřejnému vydání za osm dní.',
+  },
+  alexstudy: {
+    title: 'AlexStudy',
+    body: 'Nový web lektorky, která online učí angličtinu a ruštinu, místo jejího starého webu na WordPressu – česky, anglicky a rusky, s bezplatným adaptivním testem úrovně angličtiny přímo v prohlížeči. Od prvního commitu ke spuštění na vlastní doméně za dvanáct dní.',
   },
   edmultitool: {
     title: 'ED Multitool',
-    body: 'K seznamu prací přibyl švýcarský nůž pro vesmírnou hru Elite Dangerous: trasy, obchod, služby, vybavení, politika, statistiky, výnosy i mise napříč věrnou kopií Mléčné dráhy. Od prvního commitu k veřejnému vydání za pět dní.',
+    body: 'Švýcarský nůž pro vesmírnou hru Elite Dangerous: trasy, obchod, služby, vybavení, politika, statistiky, výnosy i mise napříč věrnou kopií Mléčné dráhy. Od prvního commitu k veřejnému vydání za pět dní.',
   },
 }
 

@@ -110,6 +110,14 @@ export const PROJECT_SHOTS: Record<string, ProjectShot[]> = {
   // `media/intro-1080.mp4` (7.3 s) to 760 px, no sound, + a 1.5 s hold on the
   // last frame (668 KB). The poster is that last frame, so reduced motion and
   // a slow decode both show the finished kitchen, not the empty room.
+  // The live home page's first screen at 1440×900, one per language (the
+  // site is trilingual; the Czech root for CZ, /en/ for EN), scaled to 760 px.
+  'alexstudy': [
+    { url: '/shots/alexstudy-0.jpg', aspect: 1.600 },
+  ],
+  'alexstudy.cs': [
+    { url: '/shots/alexstudy_cs-0.jpg', aspect: 1.600 },
+  ],
   'kuchyne': [
     { url: '/kuchyne-intro.mp4', aspect: 1.776, poster: '/shots/kuchyne-0.jpg' },
   ],

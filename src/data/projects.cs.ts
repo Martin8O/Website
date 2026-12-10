@@ -105,6 +105,10 @@ export const PROJECT_COPY_CS: Record<string, ProjectCopy> = {
     tagline:
       'Ukázkový web pro truhlářství, které dělá kuchyně na míru; firma na něm, její jméno i kontakty jsou smyšlené. Otevírá ho animace vyrenderovaná v Blenderu: prázdná místnost, pak ze stran přilétají desky ve čtyřech vrstvách a samy se složí v hotovou kuchyň – u každého dílu je ověřené, že dosedne přesně a nikdy neprojde zdí. Telefony mají vlastní verzi na výšku.',
   },
+  alexstudy: {
+    tagline:
+      'Nový web lektorky, která online učí angličtinu a ruštinu dospělé i firmy, místo jejího starého webu na WordPressu: stejný obsah, nový vzhled a web, který je rychlý, bezpečný a dobře se najde ve vyhledávačích. Tři jazyky (čeština, angličtina, ruština) a bezplatný adaptivní test úrovně angličtiny přímo v prohlížeči; jeden poptávkový formulář, bez cookies a bez sledování.',
+  },
   trellis: {
     tagline:
       'Z jediné fotky otexturovaný 3D model a soubor pro 3D tisk, lokálně na jedné GPU a zcela offline. Vlastní GUI: pět úrovní kvality od minutového náhledu po Max (až 10 minut), živý průběh, tři pokusy vedle sebe, předělání jedné vyznačené části beze změny zbytku, odlehčená kopie pro web a dávky více modelů za sebou, třeba přes noc. Staví na open-source základech TRELLIS.2 od Microsoftu.',

@@ -4,6 +4,20 @@ Short, dated records of *why*. Newest on top. Detail in the linked history/notes
 
 ---
 
+### ADR-102 — AlexStudy joins the work list fourth; changelog rows open with what each project is (2026-12-10)
+**AlexStudy** (workOrder 4, right after Kuchyně): the new trilingual (CZ/EN/RU) website of a tutor who teaches
+English and Russian online, replacing her WordPress site; live on its own domain `alexstudy.online` since
+27 Oct 2026. The repo is private (her content, photos and brand), so the card has no repo link. One shot per
+language: the live home page's first screen at 1440×900 (Czech root for CZ, `/en/` for EN), scaled to 760 px.
+build = 12 days / 47 commits (4 – 27 Oct 2026, up to and including the launch; later dependency and review
+upkeep left out). The copy keeps to what a visitor sees — three languages, a free adaptive English level test
+in the browser, one enquiry form, no cookies; a price-list claim, the PDF offer and a phone load-time comparison
+were cut as noise. Every later Claude-era card moves down one (the array, the dev-scene window contract, is
+untouched). Changelog row, llms.txt line, chapter 08 counter + 13 (the Czech one was a step behind at + 12),
+era heading 18 projects. **Changelog copy:** every row drops its stock opening ("… joins the work list",
+"K seznamu prací přibyl …"): the Czech rows start with what the project is (the Czech title already names it),
+the English rows with the name and a colon (the English titles name the function, not the project).
+
 ### ADR-101 — Replies go out from the contact address through Resend; receiving stays on Cloudflare (2026-12-09)
 Mail to `martin@svobodamartin.dev` is only forwarded (ADR-026 item 4), so a reply left from the mailbox it landed
 in. Now the domain is also a verified sending domain at **Resend** (free tier: 100 a day, 3,000 a month), and the
