@@ -4,6 +4,14 @@ Short, dated records of *why*. Newest on top. Detail in the linked history/notes
 
 ---
 
+### ADR-104 — The development server leaves the untracked working folder alone (2026-12-19)
+The first start with an empty dependency cache took 150–170 s before the page answered. Two causes, both the
+untracked `local/` folder (200k+ files): Vite looks for dependencies in every `.html` file under the project root,
+and its file watcher walks everything that is not ignored. `optimizeDeps.entries` now names only `index.html`
+(150 → 66 s) and `server.watch.ignored` leaves `local/` out (66 → 0.9 s). The ignore pattern is anchored to this
+project, so a checkout under another folder called `local` still hot-reloads. Development only: the build and the
+published site do not change. This also explains the slow start noted in ADR-103.
+
 ### ADR-103 — semver 6.3.2 and vite 6.4.6 clear two new advisories (2026-12-19)
 Both stay on their current line and were well past the 7-day mark (released 2 and 9 November 2026).
 **semver 6.3.2** (GHSA-rfgr-cjwv-66j6, moderate: slow parsing of crafted version ranges) is a lockfile-only refresh;

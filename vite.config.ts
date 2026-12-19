@@ -1,4 +1,5 @@
-import { defineConfig, type Plugin } from 'vite'
+import { resolve } from 'node:path'
+import { defineConfig, normalizePath, type Plugin } from 'vite'
 import { configDefaults } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 
@@ -94,7 +95,17 @@ const preloadCriticalFonts = (): Plugin => ({
 export default defineConfig({
   plugins: [react(), preloadWorldChunks(), preloadCriticalFonts()],
   // Honour an externally assigned port (parallel dev sessions); 5173 default.
-  server: { port: Number(process.env.PORT) || 5173 },
+  // `local/` is untracked working material (200k+ files): watching it alone kept
+  // a cold dev server unresponsive for about a minute. Anchored to this project,
+  // so a checkout under some other `local` folder still hot-reloads.
+  server: {
+    port: Number(process.env.PORT) || 5173,
+    watch: { ignored: [normalizePath(resolve(import.meta.dirname, 'local')) + '/**'] },
+  },
+  // Scan only the real entry page for dependencies. By default Vite crawls every
+  // .html file under the root, and the untracked working folder holds hundreds of
+  // them, which kept a cold dev server unresponsive for minutes.
+  optimizeDeps: { entries: ['index.html'] },
   build: {
     // The canvas world, the Work panel and the L2 3D layer (three + R3F) are
     // code-split (React.lazy), so the per-chunk sizes are intentional, not
