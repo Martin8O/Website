@@ -4,6 +4,17 @@ Short, dated records of *why*. Newest on top. Detail in the linked history/notes
 
 ---
 
+### ADR-103 — semver 6.3.2 and vite 6.4.6 clear two new advisories (2026-12-19)
+Both stay on their current line and were well past the 7-day mark (released 2 and 9 November 2026).
+**semver 6.3.2** (GHSA-rfgr-cjwv-66j6, moderate: slow parsing of crafted version ranges) is a lockfile-only refresh;
+it comes in through Babel. **vite 6.4.6**, pinned exactly (GHSA-p4f5-76q4-ffq7, critical, exploited in the wild), closes
+code execution through a development server exposed to the network; no configuration here exposes it, and visitors
+only ever get the static build. Each moved on its own commit after a clean reinstall and the full gate; the built
+site is byte-identical before and after both, and `npm audit` reports 0. The first start of the development server
+with an empty dependency cache takes 2–3 minutes on the working machine; 6.4.5 measured the same, so it is not an
+effect of this update. Major upgrades without advisories (React 19, three, TypeScript 7, Vite 8, ESLint 10…) stay
+out of scope, as in ADR-099.
+
 ### ADR-102 — AlexStudy joins the work list fourth; changelog rows open with what each project is (2026-12-10)
 **AlexStudy** (workOrder 4, right after Kuchyně): the new trilingual (CZ/EN/RU) website of a tutor who teaches
 English and Russian online, replacing her WordPress site; live on its own domain `alexstudy.online` since
