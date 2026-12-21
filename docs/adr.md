@@ -4,6 +4,28 @@ Short, dated records of *why*. Newest on top. Detail in the linked history/notes
 
 ---
 
+### ADR-106 — Recovery from a lost WebGL context, and seven smaller faults (2026-12-22)
+1. **A lost WebGL context restarts the whole 3D layer** (`three/glRecovery.ts`). Restoring in place brought the
+   aircraft back at half brightness (157 → 78): the baked environment light is a render target, which nothing refills.
+   The layer is unmounted, so the 2D heroes return at once, and is mounted afresh 2 s later while the tab is visible.
+   Two restarts per visit; after a third loss the visit stays in 2D.
+2. **The Bitcoin map is laid out from the pointer-free horizon.** Its row height followed the tilting one and is part
+   of the layer's cache key: 16 rebuilds in 40 frames of mouse movement, now 0.
+3. **Pictures ask for a repaint when they load** (`canvas/repaint.ts`, shared with the lazy scene chunks). Under
+   reduced motion a parked frame otherwise never showed them.
+4. **Patrol smoke and vapour need live jets.** They depended on scroll alone and flew without aircraft.
+5. **Preload hints come from the build's import graph,** not a list of chunk names. The bundler had renamed the
+   shared chunk and the hint silently stopped working. A build without the canvas chunk now fails.
+6. **Production builds run the tests first** (`buildCommand`), so the site's sentence about it is true.
+7. **All videos and award pictures have the one-day cache rule.**
+8. **`/assets/` is outside the single-page rewrite:** a missing file answers 404 instead of the home page.
+   *Known remainder:* the host puts the one-year immutable header on that 404 too, and its header rules cannot depend
+   on the status. It matters only if a later build brings the same file name back. Accepted, because a shorter
+   lifetime would cost every returning visitor.
+
+*Left as it is:* the library falls back from the requested soft shadow filter to a hard one. Side by side, at most
+152 of 78,200 pixels differ slightly even in close-ups, so the filter was not changed.
+
 ### ADR-105 — Four faults that only show in a sequence or on a phone (2026-12-21)
 1. **Bagram aircraft vanished after any dialog closed.** Their one-time fade-in stored a timestamp from the 3D
    clock, and React Three Fiber restarts that clock whenever the frame loop pauses and resumes. The stamp then lay
