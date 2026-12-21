@@ -4,6 +4,21 @@ Short, dated records of *why*. Newest on top. Detail in the linked history/notes
 
 ---
 
+### ADR-105 — Four faults that only show in a sequence or on a phone (2026-12-21)
+1. **Bagram aircraft vanished after any dialog closed.** Their one-time fade-in stored a timestamp from the 3D
+   clock, and React Three Fiber restarts that clock whenever the frame loop pauses and resumes. The stamp then lay
+   in the future and the fade read 0 until the clock caught up (27 s in one measured run), while the 2D aircraft
+   stayed hidden. The fade counts frame time instead. Rule: never store `frame.time` across frames.
+2. **The 3D canvas went back to full resolution on a resize or rotation** after the adaptive step (ADR-088) had
+   lowered it. The step was applied with `setDpr`, but the library re-applies the `dpr` *prop* on every container
+   resize. The ratio is now state behind that prop, following both the step and the display density.
+3. **The GitHub panel's chip row overflowed on phones** (71 px past the frame at 390×844). Its type scales with the
+   panel's share of the screen, not with its pixels. The panel now widens to hold the row, and the type shrinks only
+   if the screen is narrower still. Desktop is unchanged. On short phones the text fits but stays small, because the
+   story card above limits the panel's height.
+4. **Work-panel cards jumped while pictures loaded.** The baked `aspect` of every shot now reserves its box
+   (layout shift 0.68 → 0 at 1024×768).
+
 ### ADR-104 — The development server leaves the untracked working folder alone (2026-12-19)
 The first start with an empty dependency cache took 150–170 s before the page answered. Two causes, both the
 untracked `local/` folder (200k+ files): Vite looks for dependencies in every `.html` file under the project root,
