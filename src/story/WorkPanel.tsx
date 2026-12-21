@@ -41,11 +41,14 @@ function LoopingClip({
   label,
   className,
   poster,
+  aspect,
 }: {
   src: string
   label?: string
   className?: string
   poster?: string
+  /** Width / height — reserves the clip's box before it loads. */
+  aspect?: number
 }) {
   const ref = useRef<HTMLVideoElement>(null)
   const reduced =
@@ -59,6 +62,7 @@ function LoopingClip({
       src={src}
       poster={poster}
       className={className}
+      style={aspect ? { aspectRatio: String(aspect) } : undefined}
       autoPlay={!reduced}
       loop
       muted
@@ -88,6 +92,7 @@ function Card({ p, lang, t }: { p: Project; lang: Lang; t: UiStrings }) {
                 key={s.url}
                 src={s.url}
                 poster={s.poster}
+                aspect={s.aspect}
                 label={`${p.name} — ${t.screenshotAlt}${i > 0 ? ` ${i + 1}` : ''}`}
               />
             ) : (
@@ -95,6 +100,9 @@ function Card({ p, lang, t }: { p: Project; lang: Lang; t: UiStrings }) {
                 key={s.url}
                 src={s.url}
                 alt={`${p.name} — ${s.cover ? t.coverAlt : t.screenshotAlt}${i > 0 ? ` ${i + 1}` : ''}`}
+                // Reserves the picture's box, so the cards below never jump
+                // when it decodes.
+                style={{ aspectRatio: String(s.aspect) }}
                 loading="lazy"
                 decoding="async"
               />

@@ -198,6 +198,26 @@ const HEAT_MONTH_COLS = [0.5, 4.29, 8.71, 13.14, 17.43] as const
  *  had at fourteen columns; type and the momentum column stay the size of the
  *  base panel. */
 const PANEL_WIDE = 1 + (HEAT_COLS / 14 - 1) * 0.5
+/** The panel's headline numbers: [value, label]. */
+const CHIPS = [
+  // "repos", not "projects": the Work panel counts finished projects
+  // (cards); this counts every repo with commits in the run.
+  ['28', 'repos'],
+  ['197', 'days'],
+  ['1746', 'commits'],
+  ['1–32', 'days each'],
+] as const
+const chipValueFont = (S: number) => `700 ${Math.round(10.5 * S)}px "Chakra Petch", ui-monospace, monospace`
+const chipLabelFont = (S: number) => `${Math.round(8 * S)}px "Chakra Petch", ui-monospace, monospace`
+/** Width the chip row needs at type scale S, side padding included. */
+function chipRowWidth(ctx: CanvasRenderingContext2D, S: number): number {
+  let width = 20 * S + (CHIPS.length - 1) * 11 * S + CHIPS.length * 4 * S
+  ctx.font = chipValueFont(S)
+  for (const [value] of CHIPS) width += ctx.measureText(value).width
+  ctx.font = chipLabelFont(S)
+  for (const [, label] of CHIPS) width += ctx.measureText(label).width
+  return width
+}
 
 // --- The Tron city: seven depth rows climbing away from the glass -------------
 type Tower = {
@@ -1935,12 +1955,21 @@ export const renderDev: Renderer = (ctx, alpha, t, time, cfg) => {
       ph *= k9
       py = h - ph - bottomGap + sh.y * 0.5
     }
+    ctx.save()
+    // All type scales with the base (fourteen-column) panel: S = 1 at the
+    // pre-rev8 size, 1.4 at full. On a phone that type is wider than the
+    // panel, so the panel widens to hold its chip row, up to the screen's
+    // edges; only past that does the type give way.
+    const baseW = pw / PANEL_WIDE
+    const rowS = baseW / (unit * 0.375)
+    const rowW = chipRowWidth(ctx, rowS)
+    if (rowW > pw) pw = Math.min(rowW, Math.max(pw, w - 24))
+    const S = rowS * Math.min(1, pw / rowW)
     const x0b = bx - pw / 2
     const aB = alpha
-    ctx.save()
     // The panel's name tag, riding the top border (skipped when the short-
     // viewport clamp has shrunk the panel — no room without the card).
-    if (pw / PANEL_WIDE >= unit * 0.36) {
+    if (baseW >= unit * 0.36) {
       ctx.font = '600 18px "Chakra Petch", ui-monospace, monospace'
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
@@ -1963,27 +1992,17 @@ export const renderDev: Renderer = (ctx, alpha, t, time, cfg) => {
     ctx.strokeStyle = rgba(AMBER, 0.7 * aB)
     ctx.lineWidth = 1.2
     ctx.strokeRect(x0b, py, pw, ph)
-    // Stat chips: amber numbers, muted labels. All type scales with the
-    // panel (S = 1 at the pre-rev8 size, 1.4 at full).
+    // Stat chips: amber numbers, muted labels.
     const pb = pw / PANEL_WIDE // the base (fourteen-column) panel width
-    const S = pb / (unit * 0.375)
     ctx.textAlign = 'left'
     const chipY = py + ph * 0.12
     let cxp = x0b + 10 * S
-    const CHIPS = [
-      // "repos", not "projects": the Work panel counts finished projects
-      // (cards); this counts every repo with commits in the run.
-      ['28', 'repos'],
-      ['197', 'days'],
-      ['1746', 'commits'],
-      ['1–32', 'days each'],
-    ] as const
     for (let ci = 0; ci < CHIPS.length; ci++) {
-      ctx.font = `700 ${Math.round(10.5 * S)}px "Chakra Petch", ui-monospace, monospace`
+      ctx.font = chipValueFont(S)
       ctx.fillStyle = rgba(AMBER, 0.95 * aB)
       ctx.fillText(CHIPS[ci][0], cxp, chipY)
       cxp += ctx.measureText(CHIPS[ci][0]).width + 4 * S
-      ctx.font = `${Math.round(8 * S)}px "Chakra Petch", ui-monospace, monospace`
+      ctx.font = chipLabelFont(S)
       ctx.fillStyle = rgba(PALE, 0.42 * aB)
       ctx.fillText(CHIPS[ci][1], cxp, chipY + 0.5)
       cxp += ctx.measureText(CHIPS[ci][1]).width + 11 * S

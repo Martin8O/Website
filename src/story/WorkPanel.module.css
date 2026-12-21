@@ -218,6 +218,10 @@
   height: auto;
   display: block;
 }
+/* The reserved box is rounded to three decimals; no hairline bars for it. */
+.shot video {
+  object-fit: cover;
+}
 /* Projects without a shot keep a fixed-ratio monogram tile. */
 .noshot {
   width: 100%;

@@ -447,8 +447,8 @@ export function BagramActors({ frame, flight }: Scene3DProps) {
   /** Models ready AND the flip fired — only then do the 3D actors render and
    *  the 2D ones step aside. Fires in place the instant readiness lands. */
   const flippedRef = useRef(false)
-  /** Wall-clock time the flip fired (−1 = not yet), for the dissolve-in. */
-  const flipAtRef = useRef(-1)
+  /** Seconds of dissolve played since the flip; −1 until it happens. */
+  const flipAgeRef = useRef(-1)
   const loadKicked = useRef(false)
   const aliveRef = useRef(true)
 
@@ -544,7 +544,7 @@ export function BagramActors({ frame, flight }: Scene3DProps) {
       aliveRef.current = false
       readyRef.current = false
       flippedRef.current = false
-      flipAtRef.current = -1
+      flipAgeRef.current = -1
       parker.dispose()
       setHero3DReady('desert', false)
       resetHeroLoad('desert')
@@ -594,13 +594,18 @@ export function BagramActors({ frame, flight }: Scene3DProps) {
     // auto-restart: the actors pick up at the live `t`.
     if (readyRef.current && !flippedRef.current) {
       flippedRef.current = true
-      flipAtRef.current = frame.time
+      flipAgeRef.current = 0
       setHero3DReady('desert', true)
+    } else if (flipAgeRef.current >= 0 && flipAgeRef.current < FLIP_FADE_SEC) {
+      flipAgeRef.current += delta
     }
     // One-time dissolve-in envelope (smoothstepped), so the in-place hand-over
     // reads as a soft materialise instead of a hard pop; completes once and
-    // stays 1 (re-armed only on a remount).
-    const fLin = flipAtRef.current < 0 ? 0 : clamp01((frame.time - flipAtRef.current) / FLIP_FADE_SEC)
+    // stays 1 (re-armed only on a remount). Counted in frame deltas, never
+    // against `frame.time`: R3F restarts its clock whenever the frameloop
+    // toggles (every dialog open/close), and a stored timestamp would then sit
+    // in the future — hiding the actors until the clock caught up with it.
+    const fLin = clamp01(flipAgeRef.current / FLIP_FADE_SEC)
     const flipFade = fLin * fLin * (3 - 2 * fLin)
     const presence = flippedRef.current ? rawPresence : 0
     // The actors fade like the 2D world CONDENSES (alpha³ — desert.ts) × the

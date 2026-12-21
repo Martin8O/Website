@@ -34,6 +34,22 @@ import styles from './Stage3D.module.css'
 const PARALLAX_X = 0.55
 const PARALLAX_Y = 0.4
 
+/** This canvas's ratio: the 2D engine's rule (resolution.ts) at the current
+ *  device density and adaptive step. Read as state and passed as the `dpr`
+ *  PROP, because R3F re-applies that prop on every container resize — a ratio
+ *  lowered only through `setDpr` would spring back to full on the first
+ *  rotation of a device that needed it low. Resize also covers a window moved
+ *  to a display of another density. */
+const stageDpr = () => canvasDpr(window.devicePixelRatio, getResStep())
+const subscribeStageDpr = (fn: () => void) => {
+  const offStep = subscribeResStep(fn)
+  window.addEventListener('resize', fn)
+  return () => {
+    offStep()
+    window.removeEventListener('resize', fn)
+  }
+}
+
 export function Stage3D({ chapters }: { chapters: readonly Chapter[] }) {
   const frame = useRef(createFrame3D()).current
   const runs = useMemo(() => buildRuns(chapters), [chapters])
@@ -57,6 +73,7 @@ export function Stage3D({ chapters }: { chapters: readonly Chapter[] }) {
   // (Tier-1 mobile perf) — the transparent canvas keeps its last frame frozen
   // behind the panel; resumes the instant the dialog closes.
   const covered = useSyncExternalStore(subscribeStoryCover, isStoryCovered, isStoryCovered)
+  const dpr = useSyncExternalStore(subscribeStageDpr, stageDpr, stageDpr)
 
   return (
     <div className={styles.stage} aria-hidden="true">
@@ -72,9 +89,7 @@ export function Stage3D({ chapters }: { chapters: readonly Chapter[] }) {
         // Costs nothing outside the beats — only their keys cast, and they
         // are culled/off with the scenes.
         shadows
-        // Follows the 2D engine's adaptive-resolution step (resolution.ts);
-        // FrameController applies later steps.
-        dpr={canvasDpr(window.devicePixelRatio, getResStep())}
+        dpr={dpr}
         gl={{ alpha: true, antialias: false, powerPreference: 'high-performance' }}
         // far 480 (was 130): the Bagram C-17 takes off from the FAR runway
         // strip (z ≈ −450) and would be frustum-clipped nearer. Every other
@@ -244,19 +259,17 @@ function FrameController({ flight, frame }: { flight: FlightRig; frame: Frame3D 
   }, -1)
 
   // Adaptive resolution (canvas/resolution.ts): a step decided by the 2D
-  // engine's pace guard lowers this canvas's ratio too, and from the first
-  // step halves every shadow map. Lights are re-checked on each step and
-  // every ~2 s while stepped, so a hero built later (its own mapSize.set at
-  // build time) is brought in line as well.
-  const setDpr = useThree((s) => s.setDpr)
+  // engine's pace guard lowers this canvas's ratio too (the Canvas `dpr`
+  // prop), and from the first step halves every shadow map. Lights are
+  // re-checked on each step and every ~2 s while stepped, so a hero built
+  // later (its own mapSize.set at build time) is brought in line as well.
   const shadowCheck = useRef({ dirty: false, frames: 0 }).current
   useEffect(
     () =>
       subscribeResStep(() => {
-        setDpr(canvasDpr(window.devicePixelRatio, getResStep()))
         shadowCheck.dirty = true
       }),
-    [setDpr, shadowCheck],
+    [shadowCheck],
   )
 
   // Render takeover (a positive priority replaces R3F's own draw): draw only
