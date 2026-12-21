@@ -34,6 +34,7 @@
  */
 
 import type { Renderer } from '../types'
+import { loadSceneImage } from '../repaint'
 import {
   TAU,
   clamp01,
@@ -106,11 +107,7 @@ const stonePathFor = (aspect: number) => {
 let spriteImgs: HTMLImageElement[] | null = null
 const meditatorImgs = (): HTMLImageElement[] => {
   if (!spriteImgs && typeof Image !== 'undefined') {
-    spriteImgs = MEDITATOR_SPRITES.map((s) => {
-      const img = new Image()
-      img.src = s.url
-      return img
-    })
+    spriteImgs = MEDITATOR_SPRITES.map((s) => loadSceneImage(s.url))
   }
   return spriteImgs ?? []
 }

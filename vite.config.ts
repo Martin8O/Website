@@ -5,11 +5,13 @@ import react from '@vitejs/plugin-react'
 
 /**
  * Every visit loads the 2D world: Story lazy-imports CanvasStage the moment
- * the shell renders, which also pulls the shared choreography-math chunk
- * (bagramMath-*). Without hints the browser discovers both only AFTER the
- * index chunk executes — one extra network round-trip on the critical path
- * to the first painted world frame. Inject modulepreload links for them into
- * the built HTML (hashed names resolved from the bundle each build). The 3D
+ * the shell renders, which also pulls the chunks it shares with the 3D layer.
+ * Without hints the browser discovers them only AFTER the index chunk
+ * executes — one extra network round-trip on the critical path to the first
+ * painted world frame. Inject modulepreload links for CanvasStage and every
+ * chunk it statically imports, read from the build's own import graph: the
+ * bundler names shared chunks after whichever module it likes, so a name list
+ * goes stale silently. What the entry already loads is left out. The 3D
  * chunk is intentionally NOT preloaded — it stays behind the capability gate
  * (reduced motion / no WebGL2 / ?world=2d never fetch it).
  */
@@ -19,20 +21,26 @@ const preloadWorldChunks = (): Plugin => ({
     order: 'post',
     handler(_html, ctx) {
       if (!ctx.bundle) return []
-      const tags = []
-      for (const chunk of Object.values(ctx.bundle)) {
-        if (
-          chunk.type === 'chunk' &&
-          /^(CanvasStage|bagramMath)-/.test(chunk.fileName.replace(/^assets\//, ''))
-        ) {
-          tags.push({
-            tag: 'link',
-            attrs: { rel: 'modulepreload', crossorigin: true, href: '/' + chunk.fileName },
-            injectTo: 'head' as const,
-          })
-        }
+      const { bundle } = ctx
+      const withImports = (fileName: string, seen: Set<string>): Set<string> => {
+        const chunk = bundle[fileName]
+        if (chunk?.type !== 'chunk' || seen.has(fileName)) return seen
+        seen.add(fileName)
+        for (const dep of chunk.imports) withImports(dep, seen)
+        return seen
       }
-      return tags
+      const chunks = Object.values(bundle).filter((c) => c.type === 'chunk')
+      const world = chunks.find((c) => c.name === 'CanvasStage')
+      if (!world) throw new Error('preload-world-chunks: no CanvasStage chunk in the build')
+      const boot = new Set<string>()
+      for (const c of chunks) if (c.isEntry) withImports(c.fileName, boot)
+      return [...withImports(world.fileName, new Set())]
+        .filter((fileName) => !boot.has(fileName))
+        .map((fileName) => ({
+          tag: 'link',
+          attrs: { rel: 'modulepreload', crossorigin: true, href: '/' + fileName },
+          injectTo: 'head' as const,
+        }))
     },
   },
 })

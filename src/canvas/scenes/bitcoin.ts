@@ -444,15 +444,18 @@ export const renderBitcoin: Renderer = (ctx, alpha, t, time, cfg) => {
     // continents used to sit under it); desktop keeps it hugging the top.
     const my0 = (w < 720 ? 0.11 : 0.02) * h
     const cellW = mapW / WORLD_COLS
-    const cellH = Math.min(cellW, (horizonY - h * 0.06 - my0) / WORLD_ROWS)
+    // The map is laid out from the pointer-free horizon: its row height is
+    // part of the baked layer's cache key, so the live (tilting) horizon
+    // would rebuild the layer on every frame of a mouse move.
+    const baseHorizon = cy + project({ x: 0, y: 0, z: 1 }, camFromPointer(0, 0, 0)).ny * scale
+    const cellH = Math.min(cellW, (baseHorizon - h * 0.06 - my0) / WORLD_ROWS)
     const dot = Math.max(1, cellW * 0.42)
     const fadeY0 = horizonY - h * 0.12
     const fadeY1 = horizonY - h * 0.02
     const mapFade = (y: number) => 1 - smoothstep(fadeY0, fadeY1, y)
     ctx.save()
-    // The static continents come from the baked layer (the fade is keyed to
-    // the pointer-free horizon so the cache never rebuilds mid-hover)…
-    const baseHorizon = cy + project({ x: 0, y: 0, z: 1 }, camFromPointer(0, 0, 0)).ny * scale
+    // The static continents come from the baked layer (its fade, too, is
+    // keyed to the pointer-free horizon)…
     const layer = getMapLayer(mapW, cellW, cellH, baseHorizon - h * 0.12 - my0, baseHorizon - h * 0.02 - my0)
     // The planet BREATHES — a slow, visible swell in the continents'
     // brightness, on its own clock, never on scroll (rev14).

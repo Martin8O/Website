@@ -15,7 +15,8 @@ import type { WorldMode } from '../three/worldMode'
 import { setCamRigOffset } from './camRig'
 import { getGlassCanvas } from './glass'
 import { canStepDown, canvasDpr, createPace, getResStep, setResStep, tickPace } from './resolution'
-import { getRenderer, prefetchLazyScenes, rendererEpoch } from './registry'
+import { getRenderer, prefetchLazyScenes } from './registry'
+import { repaintEpoch } from './repaint'
 import { landingShake } from './scenes/sky/skyMath'
 import { buildRuns, resolveSceneFrame, type SceneSlot } from './sceneTimeline'
 import { makeGrainTile } from './toolkit'
@@ -82,7 +83,7 @@ export function CanvasStage({
     let rafId = 0
     let needsPaint = true
     let lastProgress = -1
-    let lastEpoch = rendererEpoch()
+    let lastEpoch = repaintEpoch()
     let lastRigX = 0
     let lastRigY = 0
 
@@ -229,7 +230,7 @@ export function CanvasStage({
       // A lazy world (bitcoin/dev/contact) whose chunk is still loading has no
       // renderer yet — skip it this frame (the dark floor shows, exactly like
       // the boot preloader→first-frame gap); getRenderer has kicked its import
-      // and rendererEpoch will trigger a repaint the instant it arrives.
+      // and repaintEpoch will trigger a repaint the instant it arrives.
       const render = getRenderer(slot.run.theme)
       if (!render) return
       const cfg: SceneConfig = {
@@ -256,9 +257,9 @@ export function CanvasStage({
     }
 
     const paint = (now: number) => {
-      // A lazy scene chunk that just finished loading must repaint even a
-      // parked reduced-motion frame that was showing the floor for it.
-      const epoch = rendererEpoch()
+      // A lazy scene chunk or a picture that just finished loading must repaint
+      // even a parked reduced-motion frame that was drawn without it.
+      const epoch = repaintEpoch()
       if (epoch !== lastEpoch) {
         lastEpoch = epoch
         needsPaint = true

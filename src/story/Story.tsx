@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect } from 'react'
 import { useScrollProgress } from '../scroll/useScrollProgress'
 import { useIdleAfterLoad } from '../useIdleAfterLoad'
 import { useWorldMode } from '../three/worldMode'
+import { useGlRecovery } from '../three/glRecovery'
 import { warmFirstHero, warmStage3DChunk } from '../three/prefetchHeroes'
 import { CHAPTERS, CHAPTER_WEIGHTS, chaptersFor, EXTRA_ERAS } from '../data/chapters'
 import { useLang } from '../i18n/useLang'
@@ -67,6 +68,7 @@ export function Story() {
   // The 2D world paints the complete scene meanwhile (the 3D starfield/heroes
   // are additive and fade in), so this only moves WHEN 3D arrives.
   const stage3dReady = useIdleAfterLoad()
+  const { glAlive, onContextLost } = useGlRecovery()
   // Warm the first hero's GLBs (climb) in parallel with everything else the
   // moment we know 3D will run, so the models are cached before the deferred
   // Stage3D chunk even mounts — the fix for "ch-01 shows 2D on the first pass"
@@ -102,10 +104,10 @@ export function Story() {
       {/* The 3D layer AUGMENTS the 2D world (which keeps painting either
           way) — if this chunk fails or the gate says '2d', the site is
           simply L1. Static EN chapters for the same reason as above. */}
-      {worldMode === '3d' && stage3dReady && (
+      {worldMode === '3d' && stage3dReady && glAlive && (
         <ChunkBoundary>
           <Suspense fallback={null}>
-            <Stage3D chapters={CHAPTERS} />
+            <Stage3D chapters={CHAPTERS} onContextLost={onContextLost} />
           </Suspense>
         </ChunkBoundary>
       )}
@@ -132,7 +134,7 @@ export function Story() {
       {/* The 3D-load chip narrates the nearest hero build (mobile brief):
           only in '3d' mode, and only once the deferred stage may mount — in
           2D worlds the 2D scene IS the maximum and the chip would lie. */}
-      {worldMode === '3d' && stage3dReady && <HeroLoadIndicator pos={pos} />}
+      {worldMode === '3d' && stage3dReady && glAlive && <HeroLoadIndicator pos={pos} />}
       <TickScale progress={progress} count={count} />
       <ScrollHint progress={progress} />
       <SiteFooter progress={progress} />

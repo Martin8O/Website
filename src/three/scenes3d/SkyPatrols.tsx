@@ -795,11 +795,13 @@ export function SkyPatrols({ frame, flight }: Scene3DProps) {
 
     const airshow = slotOf(frame.slots, frame.count, 'airshow')
     const sunset = slotOf(frame.slots, frame.count, 'sunset')
+    // Smoke and vapour belong to the jets: without live models (still loading,
+    // or a failed fetch) both beats stay un-flown, trails included.
     const jets = liveRef.current ? jetsRef.current : null
 
     // --- The head-on pass --------------------------------------------------
     const passT = airshow ? airshow.tRaw : 0
-    const passLive = airshow !== null && passT > PASS.in - 0.05 && passT < PASS.out + 0.05
+    const passLive = jets !== null && airshow !== null && passT > PASS.in - 0.05 && passT < PASS.out + 0.05
     let passGlow = 0
     for (let i = 0 as 0 | 1; i < 2; i = (i + 1) as 0 | 1) {
       const jet = jets ? jets[i] : null
@@ -831,7 +833,7 @@ export function SkyPatrols({ frame, flight }: Scene3DProps) {
 
     // --- The landing break ---------------------------------------------------
     const brkT = sunset ? sunset.t : 0
-    const brkLive = sunset !== null && brkT > BREAK.enter - 0.03 && brkT < BREAK.kill + 0.02
+    const brkLive = jets !== null && sunset !== null && brkT > BREAK.enter - 0.03 && brkT < BREAK.kill + 0.02
     let brkGlow = 0
     for (let i = 0 as 0 | 1; i < 2; i = (i + 1) as 0 | 1) {
       const jet = jets ? jets[i + 2] : null

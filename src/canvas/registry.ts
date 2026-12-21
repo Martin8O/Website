@@ -1,5 +1,6 @@
 import type { Theme } from '../data/chapters'
 import type { Renderer } from './types'
+import { requestRepaint } from './repaint'
 import { renderCalm } from './scenes/calm'
 import { renderOffer } from './scenes/offer'
 import { renderOrigin } from './scenes/origin'
@@ -54,7 +55,6 @@ const LAZY_LOADERS: Record<LazyTheme, () => Promise<Renderer>> = {
 const loaded: Partial<Record<Theme, Renderer>> = { ...EAGER }
 const inflight = new Set<LazyTheme>()
 const LAZY_KEYS = Object.keys(LAZY_LOADERS) as LazyTheme[]
-let epoch = 0
 
 const isLazy = (theme: Theme): theme is LazyTheme =>
   (LAZY_KEYS as string[]).includes(theme)
@@ -65,9 +65,8 @@ function load(theme: LazyTheme): void {
   LAZY_LOADERS[theme]()
     .then((renderer) => {
       loaded[theme] = renderer
-      // Bump so the canvas loop repaints even a parked (reduced-motion) frame
-      // that was showing the floor while this chunk was in flight.
-      epoch++
+      // A parked (reduced-motion) frame was showing the floor meanwhile.
+      requestRepaint()
     })
     .catch(() => {
       // Chunk failed (flaky network / deploy skew) — leave it unloaded; the
@@ -95,13 +94,4 @@ export function getRenderer(theme: Theme): Renderer | undefined {
  */
 export function prefetchLazyScenes(): void {
   for (const theme of LAZY_KEYS) load(theme)
-}
-
-/**
- * Increments each time a lazy renderer finishes loading. The canvas loop reads
- * it to force a repaint when a chunk arrives (otherwise a reduced-motion frame
- * parked over a just-loaded world would keep showing the floor until scroll).
- */
-export function rendererEpoch(): number {
-  return epoch
 }

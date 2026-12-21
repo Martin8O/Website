@@ -50,7 +50,14 @@ const subscribeStageDpr = (fn: () => void) => {
   }
 }
 
-export function Stage3D({ chapters }: { chapters: readonly Chapter[] }) {
+export function Stage3D({
+  chapters,
+  onContextLost,
+}: {
+  chapters: readonly Chapter[]
+  /** The browser took the WebGL context away (see glRecovery.ts). */
+  onContextLost: () => void
+}) {
   const frame = useRef(createFrame3D()).current
   const runs = useMemo(() => buildRuns(chapters), [chapters])
   // The shared world's flight rig (E2): one scroll-driven camera path, baked
@@ -98,6 +105,7 @@ export function Stage3D({ chapters }: { chapters: readonly Chapter[] }) {
         // only the desert transport gains its far runway.
         camera={{ fov: STAGE_FOV, near: 0.1, far: 480, position: [0, 0, 0] }}
       >
+        <ContextLossWatch onLost={onContextLost} />
         <FrameController flight={flight} frame={frame} />
         {themes.map((theme) => {
           const Scene = RENDERERS_3D[theme]!
@@ -106,6 +114,17 @@ export function Stage3D({ chapters }: { chapters: readonly Chapter[] }) {
       </Canvas>
     </div>
   )
+}
+
+/** Reports a lost context. The listener goes with the layer: R3F drops the
+ *  context on purpose after an unmount, and that one is no accident. */
+function ContextLossWatch({ onLost }: { onLost: () => void }) {
+  const canvas = useThree((s) => s.gl.domElement)
+  useEffect(() => {
+    canvas.addEventListener('webglcontextlost', onLost)
+    return () => canvas.removeEventListener('webglcontextlost', onLost)
+  }, [canvas, onLost])
+  return null
 }
 
 // Hot-path scratch — module-level so the frame loop allocates nothing.

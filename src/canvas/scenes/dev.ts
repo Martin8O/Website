@@ -37,6 +37,7 @@
  */
 
 import type { Renderer } from '../types'
+import { loadSceneImage } from '../repaint'
 import {
   TAU,
   clamp01,
@@ -354,8 +355,7 @@ function getHero(key: string | undefined): HTMLImageElement | null {
   if (!img) {
     const s = DEV_SHOTS[key]
     if (!s) return null
-    img = new Image()
-    img.src = s.url
+    img = loadSceneImage(s.url)
     heroCache.set(key, img)
   }
   return img.complete && img.naturalWidth > 0 ? img : null
@@ -367,8 +367,7 @@ function getAnim(key: string): HTMLImageElement | null {
   if (!img) {
     const s = DEV_ANIMS[key]
     if (!s) return null
-    img = new Image()
-    img.src = s.url
+    img = loadSceneImage(s.url)
     animCache.set(key, img)
   }
   return img.complete && img.naturalWidth > 0 ? img : null
