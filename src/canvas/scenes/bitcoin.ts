@@ -266,8 +266,11 @@ const SRa = new Float64Array(NV)
  *  draws a lone straight line as a simple quad and batches thousands of them,
  *  while a long antialiased polyline is among the slowest things it can be
  *  given (measured on integrated graphics at high density: the same mesh as
- *  polylines held the whole chapter near 20 fps). */
-function strokeSegment(ctx: CanvasRenderingContext2D, i: number, j: number): void {
+ *  polylines held the whole chapter near 20 fps). The terrain reaches well
+ *  past the frame, so segments wholly outside `w` × `h` are skipped. */
+function strokeSegment(ctx: CanvasRenderingContext2D, i: number, j: number, w: number, h: number): void {
+  if (Math.max(SXa[i], SXa[j]) < -2 || Math.min(SXa[i], SXa[j]) > w + 2) return
+  if (Math.max(SYa[i], SYa[j]) < -2 || Math.min(SYa[i], SYa[j]) > h + 2) return
   ctx.beginPath()
   ctx.moveTo(SXa[i], SYa[i])
   ctx.lineTo(SXa[j], SYa[j])
@@ -746,7 +749,7 @@ export const renderBitcoin: Renderer = (ctx, alpha, t, time, cfg) => {
     ctx.globalAlpha = rowA
     for (let ix = 0; ix < NX - 1; ix++) {
       const i = iz * NX + ix
-      if (Math.min(SRa[i], SRa[i + 1]) >= 0.5) strokeSegment(ctx, i, i + 1)
+      if (Math.min(SRa[i], SRa[i + 1]) >= 0.5) strokeSegment(ctx, i, i + 1, w, h)
     }
   }
   // Columns (constant x): quieter cross-hatch that completes the mesh.
@@ -756,7 +759,7 @@ export const renderBitcoin: Renderer = (ctx, alpha, t, time, cfg) => {
     ctx.globalAlpha = alpha * 0.22
     for (let iz = 0; iz < NZ - 1; iz++) {
       const i = iz * NX + ix
-      if (Math.min(SRa[i], SRa[i + NX]) >= 0.5) strokeSegment(ctx, i, i + NX)
+      if (Math.min(SRa[i], SRa[i + NX]) >= 0.5) strokeSegment(ctx, i, i + NX, w, h)
     }
   }
   // Excited segments (wave band + cursor swell) re-drawn bright on top.
@@ -768,7 +771,7 @@ export const renderBitcoin: Renderer = (ctx, alpha, t, time, cfg) => {
       if (b <= 0.05 || Math.min(SRa[i], SRa[i + 1]) < 0.5) continue
       ctx.globalAlpha = Math.min(0.9, b) * 0.7 * alpha
       ctx.strokeStyle = mixHex(WIRE_HI, '#ffffff', Math.min(1, b) * 0.35)
-      strokeSegment(ctx, i, i + 1)
+      strokeSegment(ctx, i, i + 1, w, h)
     }
   }
   // The drawing frontier while the world traces itself in.

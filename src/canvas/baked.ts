@@ -4,7 +4,7 @@
  * detailed silhouette (a few hundred points, or a whole crowd in one path) is
  * expensive to fill every frame and costs next to nothing to blit.
  *
- * The bake is aligned to device pixels and painted at full strength; the
+ * `drawBaked` aligns the bake to device pixels and paints it at full strength; the
  * scene's cross-fade alpha is applied at blit time, so a fade never re-bakes
  * and the part dissolves as one image.
  */
@@ -37,6 +37,40 @@ export function forgetBakes(): void {
 }
 
 /**
+ * The kept picture `id`, `cw` × `ch` device pixels, painted by `paint` (from a
+ * clear canvas in its default state) only when `key` or the size changed, or
+ * its pixels were lost. Placing it, and at what density, is up to the caller.
+ * Null when no canvas can be had.
+ */
+export function bakedCanvas(
+  id: string,
+  key: string,
+  cw: number,
+  ch: number,
+  paint: (g: CanvasRenderingContext2D) => void,
+): HTMLCanvasElement | null {
+  let bake = bakes.get(id)
+  if (!bake) {
+    const kept = keptCanvas(() => {
+      fresh.key = ''
+    })
+    if (!kept) return null
+    const fresh: Bake = { ...kept, key: '' }
+    bakes.set(id, fresh)
+    bake = fresh
+  }
+  const full = `${key}:${cw}:${ch}`
+  if (bake.key !== full) {
+    bake.key = full
+    // Assigning the size also clears the canvas and resets its state.
+    bake.canvas.width = cw
+    bake.canvas.height = ch
+    paint(bake.g)
+  }
+  return bake.canvas
+}
+
+/**
  * Draws `paint`'s picture inside the CSS-px rect (x, y, w, h) at `alpha`,
  * painting it only when `key`, the rect or the pixel density changed. `key`
  * must name every input of `paint` that the rect does not already cover.
@@ -60,31 +94,17 @@ export function drawBaked(
   const cw = Math.ceil((x + w) * scale) - x0
   const ch = Math.ceil((y + h) * scale) - y0
   if (cw <= 0 || ch <= 0) return
-  const full = `${key}:${scale}:${x0}:${y0}:${cw}:${ch}`
-  let bake = bakes.get(id)
-  if (!bake) {
-    const kept = keptCanvas(() => {
-      fresh.key = ''
-    })
-    if (!kept) {
-      paint(ctx)
-      return
-    }
-    const fresh: Bake = { ...kept, key: '' }
-    bakes.set(id, fresh)
-    bake = fresh
-  }
-  if (bake.key !== full) {
-    bake.key = full
-    // Assigning the size also clears the canvas and resets its state.
-    bake.canvas.width = cw
-    bake.canvas.height = ch
-    bake.g.setTransform(scale, 0, 0, scale, -x0, -y0)
-    paint(bake.g)
+  const canvas = bakedCanvas(id, `${key}:${scale}:${x0}:${y0}`, cw, ch, (g) => {
+    g.setTransform(scale, 0, 0, scale, -x0, -y0)
+    paint(g)
+  })
+  if (!canvas) {
+    paint(ctx)
+    return
   }
   ctx.save()
   ctx.setTransform(1, 0, 0, 1, 0, 0)
   ctx.globalAlpha = Math.min(1, alpha)
-  ctx.drawImage(bake.canvas, x0, y0)
+  ctx.drawImage(canvas, x0, y0)
   ctx.restore()
 }

@@ -331,6 +331,7 @@ export const renderCalm: Renderer = (ctx, alpha, t, time, cfg) => {
     { col: '#0d3a5c', a: 0.09, y0: 0.46, amp: 0.06, f: 1.7, sp: -0.075, ph: 2.1 },
     { col: '#5fc4bd', a: 0.05, y0: 0.72, amp: 0.05, f: 3.1, sp: 0.1, ph: 4.2 },
   ] as const
+  const density = ctx.getTransform().a
   for (const L2 of WATER_LAYERS) {
     ctx.save()
     // The tint FADES IN across a wide band below its wavy seam — a vertical
@@ -342,8 +343,12 @@ export const renderCalm: Renderer = (ctx, alpha, t, time, cfg) => {
     grad.addColorStop(0, rgba(L2.col, 0))
     grad.addColorStop(1, rgba(L2.col, colA))
     ctx.fillStyle = grad
+    // Only the wavy band is a shape; below its deepest reach the layer is a
+    // plain rectangle. The two meet on a device-pixel row, so no seam shows.
+    const flat = Math.ceil((horizonY + waterH * (L2.y0 + L2.amp * 1.45)) * density) / density
+    ctx.fillRect(0, flat, w, Math.max(0, h + 2 - flat))
     ctx.beginPath()
-    ctx.moveTo(0, h + 2)
+    ctx.moveTo(0, flat)
     const steps = 48
     for (let i = 0; i <= steps; i++) {
       const u = i / steps
@@ -356,7 +361,7 @@ export const renderCalm: Renderer = (ctx, alpha, t, time, cfg) => {
                 0.45 * Math.sin(u * TAU * L2.f * 2.7 - time * L2.sp * 1.6 + L2.ph * 2)))
       ctx.lineTo(u * w, seam)
     }
-    ctx.lineTo(w, h + 2)
+    ctx.lineTo(w, flat)
     ctx.closePath()
     ctx.fill()
     ctx.restore()

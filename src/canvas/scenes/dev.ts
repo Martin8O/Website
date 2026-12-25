@@ -37,6 +37,7 @@
  */
 
 import type { Renderer } from '../types'
+import { bakedCanvas, drawBaked } from '../baked'
 import { loadSceneImage } from '../repaint'
 import {
   TAU,
@@ -111,6 +112,18 @@ function bandHue(u01: number): string {
   if (u < 0.34) return mixHex(CYAN, VIOLET, u / 0.34)
   if (u < 0.67) return mixHex(VIOLET, MAGENTA, (u - 0.34) / 0.33)
   return mixHex(MAGENTA, CORAL, (u - 0.67) / 0.33)
+}
+
+/** Strokes one straight line. */
+function strokeLine(
+  ctx: CanvasRenderingContext2D,
+  a: { x: number; y: number },
+  b: { x: number; y: number },
+): void {
+  ctx.beginPath()
+  ctx.moveTo(a.x, a.y)
+  ctx.lineTo(b.x, b.y)
+  ctx.stroke()
 }
 
 /** Rounded-rect path (no fill/stroke — caller decides). */
@@ -1062,9 +1075,49 @@ function drawWindowBody(
   }
 }
 
+/** A window rim's bloom without the rim: `ctx`'s canvas shadow of one stroke of
+ *  the panel outline, kept as a picture. A shadow this wide is the scene's
+ *  costliest single operation, and a landed window's never changes. It is all
+ *  blur, so half the screen's density holds it. */
+function drawRimBloom(
+  ctx: CanvasRenderingContext2D,
+  id: string,
+  x0: number,
+  y0: number,
+  Wpx: number,
+  Hpx: number,
+  tint: string,
+  lineWidth: number,
+  blur: number,
+): boolean {
+  const s = ctx.getTransform().a / 2
+  // Shadow blur is in device pixels, whatever the transform.
+  const pad = Math.ceil(blur + lineWidth * s) + 2
+  const cw = Math.ceil(Wpx * s) + pad * 2
+  const ch = Math.ceil(Hpx * s) + pad * 2
+  const key = `${Wpx.toFixed(2)}:${Hpx.toFixed(2)}:${tint}:${s}:${blur.toFixed(2)}`
+  const c = bakedCanvas(`dev-rim-${id}`, key, cw, ch, (g) => {
+    // The stroke itself stays off the canvas; only its shadow lands on it.
+    const away = cw + 10
+    g.shadowOffsetX = away
+    g.shadowBlur = blur / 2
+    g.shadowColor = rgba(tint, 0.9)
+    g.strokeStyle = rgba(tint, 0.95)
+    g.setTransform(s, 0, 0, s, pad - away, pad)
+    g.lineWidth = lineWidth
+    roundRect(g, 0, 0, Wpx, Hpx, Wpx * 0.045)
+    g.stroke()
+  })
+  if (!c) return false
+  ctx.drawImage(c, x0 - pad / s, y0 - pad / s, cw / s, ch / s)
+  return true
+}
+
 /** One full project window: glass panel, neon rim, title bar, a prominent
  *  LINK strip (the app's real home), the body (hero shot / graph / motif),
- *  a slow glass sheen. Called twice per window — upright + mirrored. */
+ *  a slow glass sheen. Called twice per window — upright + mirrored. A
+ *  landed window keeps its size, so its rim bloom is drawn from the picture
+ *  kept under `bloomId`; null (still in flight) blurs it live. */
 function drawProjectWindow(
   ctx: CanvasRenderingContext2D,
   x0: number,
@@ -1076,6 +1129,7 @@ function drawProjectWindow(
   time: number,
   i: number,
   unit: number,
+  bloomId: string | null,
 ): void {
   const barH = Hpx * 0.15
   const addrH = Hpx * 0.13
@@ -1096,13 +1150,17 @@ function drawProjectWindow(
   // Bloom the neon rim (canvas shadow) so the window GLOWS at its edges like
   // the DOM tooltip does — no dark edge where the panel meets the scene, just
   // the app's own colour glowing outward (Martin).
-  ctx.shadowColor = rgba(meta.tint, 0.9)
-  ctx.shadowBlur = unit * 0.03
+  const kept = bloomId !== null && drawRimBloom(ctx, `${bloomId}-${i}a`, x0, y0, Wpx, Hpx, meta.tint, 1.4, unit * 0.03)
+  if (!kept) {
+    ctx.shadowColor = rgba(meta.tint, 0.9)
+    ctx.shadowBlur = unit * 0.03
+  }
   roundRect(ctx, x0, y0, Wpx, Hpx, Wpx * 0.045)
   ctx.stroke()
   ctx.globalAlpha = a * 0.45
   ctx.lineWidth = 4
-  ctx.shadowBlur = unit * 0.02
+  if (kept) drawRimBloom(ctx, `${bloomId}-${i}b`, x0, y0, Wpx, Hpx, meta.tint, 4, unit * 0.02)
+  else ctx.shadowBlur = unit * 0.02
   ctx.stroke()
   ctx.shadowBlur = 0
   // Title bar.
@@ -1220,6 +1278,9 @@ function drawProjectWindow(
   ctx.restore()
   ctx.restore()
 }
+
+/** How long the pointer parallax has stood still (see the city rows). */
+const cityRest = { at: '', frames: 0 }
 
 export const renderDev: Renderer = (ctx, alpha, t, time, cfg) => {
   const { w, h } = cfg
@@ -1358,35 +1419,50 @@ export const renderDev: Renderer = (ctx, alpha, t, time, cfg) => {
       const rowA = [0.32, 0.42, 0.52, 0.64, 0.76, 0.9, 1]
       const rowPar = [0.03, 0.05, 0.07, 0.1, 0.13, 0.17, 0.22]
       const fogY = [0.095, 0.075, 0.058, 0.042, 0.026, 0.01]
-      for (let row = 0; row < N_ROWS; row++) {
-        const sh = par(rowPar[row])
-        ctx.save()
-        ctx.globalAlpha = alpha * aMul * rowA[row]
-        // Only the box that holds the row's towers (most of a row's canvas is
-        // empty sky) — same pixels, far fewer blended.
-        const b = city.boxes[row]
-        if (b.w > 0)
-          ctx.drawImage(
-            city.layers[row],
-            b.x, b.y, b.w, b.h,
-            -city.pad + sh.x + b.x, horizonY + 1 - city.ch + sh.y * 0.35 + b.y, b.w, b.h,
-          )
-        ctx.restore()
-        if (row < N_ROWS - 1) {
-          fillVerticalGradient(
-            ctx,
-            0,
-            horizonY - fogY[row] * unit - unit * 0.02,
-            w,
-            unit * 0.04,
-            [
-              [0, rgba(NIGHT_LOW, 0)],
-              [0.6, rgba(mixHex(NIGHT_LOW, VIOLET, 0.22), 0.1)],
-              [1, rgba(NIGHT_LOW, 0)],
-            ],
-            alpha * aMul,
-          )
+      const paintRows = (g: CanvasRenderingContext2D, a: number) => {
+        for (let row = 0; row < N_ROWS; row++) {
+          const sh = par(rowPar[row])
+          g.save()
+          g.globalAlpha = a * rowA[row]
+          // Only the box that holds the row's towers (most of a row's canvas is
+          // empty sky) — same pixels, far fewer blended.
+          const b = city.boxes[row]
+          if (b.w > 0)
+            g.drawImage(
+              city.layers[row],
+              b.x, b.y, b.w, b.h,
+              -city.pad + sh.x + b.x, horizonY + 1 - city.ch + sh.y * 0.35 + b.y, b.w, b.h,
+            )
+          g.restore()
+          if (row < N_ROWS - 1) {
+            fillVerticalGradient(
+              g,
+              0,
+              horizonY - fogY[row] * unit - unit * 0.02,
+              w,
+              unit * 0.04,
+              [
+                [0, rgba(NIGHT_LOW, 0)],
+                [0.6, rgba(mixHex(NIGHT_LOW, VIOLET, 0.22), 0.1)],
+                [1, rgba(NIGHT_LOW, 0)],
+              ],
+              a,
+            )
+          }
         }
+      }
+      // The rows only move with the pointer. Once it rests, the finished city
+      // is kept as one picture instead of seven screen-wide layers a frame.
+      const pointerAt = `${(pnx * pa).toFixed(5)}:${(pny * pa).toFixed(5)}`
+      cityRest.frames = cityRest.at === pointerAt ? cityRest.frames + 1 : 0
+      cityRest.at = pointerAt
+      if (cityRest.frames > 8 && alpha * aMul >= 1) {
+        const top = horizonY - city.ch - unit * 0.02
+        drawBaked(ctx, 'dev-city', `${w}x${h}:${pointerAt}`, 0, top, w, horizonY + unit * 0.03 - top, 1, (g) =>
+          paintRows(g, 1),
+        )
+      } else {
+        paintRows(ctx, alpha * aMul)
       }
       // Dynamic city light: beacons, scans, beams, billboards, data links.
       ctx.save()
@@ -1625,33 +1701,28 @@ export const renderDev: Renderer = (ctx, alpha, t, time, cfg) => {
     const d = j / 10
     const rowY = floorPoint(0, d, geom).y
     ctx.strokeStyle = rgba(ICE, alpha * (0.04 + 0.13 * d))
-    ctx.beginPath()
-    for (let s2 = 0; s2 <= 40; s2++) {
+    // Short separate strokes: a long antialiased polyline costs a GPU canvas
+    // far more than the segments it is made of.
+    let from = lens(0, rowY)
+    for (let s2 = 1; s2 <= 40; s2++) {
       const p = lens((s2 / 40) * w, rowY)
-      if (s2 === 0) ctx.moveTo(p.x, p.y)
-      else ctx.lineTo(p.x, p.y)
+      strokeLine(ctx, from, p)
+      from = p
     }
-    ctx.stroke()
   }
   const cols = 15
   for (let c = 0; c <= cols; c++) {
     const u = (c / cols) * 2 - 1
     const accentCol = c % 4 === 0
     ctx.strokeStyle = accentCol ? rgba(bandHue((u + 1) / 2), alpha * 0.11) : rgba(ICE, alpha * 0.065)
-    ctx.beginPath()
-    let open = false
+    let from: { x: number; y: number } | null = null
     for (let s2 = 0; s2 <= 26; s2++) {
       const d = 0.03 + (s2 / 26) * 0.97
       const fp = floorPoint(u, d, geom)
       const p = lens(fp.x, fp.y)
-      if (!open) {
-        ctx.moveTo(p.x, p.y)
-        open = true
-      } else {
-        ctx.lineTo(p.x, p.y)
-      }
+      if (from) strokeLine(ctx, from, p)
+      from = p
     }
-    ctx.stroke()
   }
   ctx.fillStyle = rgba(PALE, alpha * 0.16)
   for (let c = 0; c <= cols; c++) {
@@ -1846,7 +1917,7 @@ export const renderDev: Renderer = (ctx, alpha, t, time, cfg) => {
       ctx.translate(-gx, -gy)
     }
     drawGlow(ctx, gx, gy, Wpx * 0.85, meta.tint, winA * (0.12 + 0.25 * flash + (near ? 0.15 * pa : 0)))
-    drawProjectWindow(ctx, x0, y0, Wpx, Hpx, meta, winA, time, i, unit)
+    drawProjectWindow(ctx, x0, y0, Wpx, Hpx, meta, winA, time, i, unit, sp >= 1 ? 'main' : null)
     ctx.restore()
     // Its fading mirror image in the glass — only once it would actually
     // land on the glass (the low windows); moves with the window.
@@ -1867,7 +1938,7 @@ export const renderDev: Renderer = (ctx, alpha, t, time, cfg) => {
         // scratch can be far larger after a bigger window used it, and the
         // mirror blit below never reads outside this rect.
         sg.clearRect(0, 0, swp, shp)
-        drawProjectWindow(sg, 12, 12, Wpx, Hpx, meta, 1, time, i, unit)
+        drawProjectWindow(sg, 12, 12, Wpx, Hpx, meta, 1, time, i, unit, sp >= 1 ? 'mirror' : null)
         sg.save()
         sg.globalCompositeOperation = 'destination-out'
         const fg = sg.createLinearGradient(0, 12, 0, 12 + Hpx)
