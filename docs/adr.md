@@ -4,6 +4,21 @@ Short, dated records of *why*. Newest on top. Detail in the linked history/notes
 
 ---
 
+### ADR-110 — The resting desert is a finished picture; the aircraft stay as they are (2026-12-25)
+1. **The desert's base and perimeter follow scroll alone,** so once the scroll has rested for a few frames they are laid
+   down as finished pictures, cross-fades included. Aircraft, dust and haze stay live. While scrolling, everything is
+   painted as before, and the pictures' memory is freed.
+2. **The snow shapes are levelled where they are clipped away.** The visible part keeps every pixel; the fill is smaller.
+3. **Meshes of the 3D aircraft are not merged.** Drawing them takes 1.5–7 ms of a frame, and on a large display the
+   desert was as slow without them. Merging would risk materials, fades and spinning parts for about 1 ms.
+4. **A restored soft layer or aircraft stamp also renews the pictures,** which may hold a copy of it from while it was lost.
+
+*Accepted:* a menu jump straight out of the desert keeps its picture in memory until the next visit.
+
+*Measured, integrated graphics, production build, 2560×1488 @2:* fade in 42–47 → 57–59 fps, desert 52–56 → 60, fade out
+42–51 → 52–58. A 1728×1165 display held 60 before and after. Pictures: identical while scrolling, at rest at most 13/255
+on 0.005 % of pixels.
+
 ### ADR-109 — The workshop's city and window bloom are kept as pictures (2026-12-25)
 1. **The resting city is one picture.** Its seven rows and the fog between them only move with the pointer, so once the
    pointer has rested for a few frames they are laid down as a single image. While it moves, the rows are drawn as before.
