@@ -69,6 +69,7 @@ import {
   warmPrograms,
   warmTextures,
 } from './surface'
+import { addRim, createRim, setRimLevel } from './rim'
 
 const MODEL_URLS: Record<ClimbAircraft['id'], string> = {
   ulla: '/models/ulla.glb',
@@ -102,6 +103,8 @@ const KEY_DIST = 16
  *  clipping. */
 const GRADE_MUL = new THREE.Color(0.94, 0.96, 1.0)
 const ENV_INTENSITY = 0.75
+/** The morning sun on the edges: upper left, a little behind the aircraft. */
+const RIM = createRim('#fff0d6', 0.4, -0.7, 0.6, -0.35)
 
 type MatRec = {
   mat: THREE.Material & { opacity: number; transparent: boolean }
@@ -174,6 +177,7 @@ function loadModels(
                     std.roughness = 0.5
                   }
                   std.color?.multiply(GRADE_MUL)
+                  addRim(std, RIM)
                   std.needsUpdate = true
                 }
               })
@@ -323,14 +327,6 @@ export function ClimbHeroes({ frame, flight }: Scene3DProps) {
   const scene = useThree((s) => s.scene)
   const camera = useThree((s) => s.camera)
 
-  // Shadow maps for the morning key — enabled once for the whole stage (the
-  // rig is culled with the scene's presence, so the shadow pass costs
-  // nothing anywhere else in the story). Idempotent with the ballet's rig.
-  useEffect(() => {
-    gl.shadowMap.enabled = true
-    gl.shadowMap.type = THREE.PCFSoftShadowMap
-  }, [gl])
-
   // GPU parking (surface.ts): the graduation ladder's three GLBs + the
   // morning key's shadow map leave the GPU once the story is far past ch-01;
   // re-warmed on approach, off the interaction path.
@@ -470,7 +466,9 @@ export function ClimbHeroes({ frame, flight }: Scene3DProps) {
     res.hemi.visible = rigOn
     res.fill.visible = rigOn
     if (rigOn) {
-      res.key.intensity = KEY_INTENSITY * (1 - KEY_DIM * punch.approach)
+      const sun = 1 - KEY_DIM * punch.approach
+      res.key.intensity = KEY_INTENSITY * sun
+      setRimLevel(RIM, sun)
       res.hemi.intensity = HEMI_BASE + HEMI_CLOUD_LIFT * punch.approach
     }
 

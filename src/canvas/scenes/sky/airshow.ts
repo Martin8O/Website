@@ -43,9 +43,8 @@ import {
   rgba,
   smoothstep,
 } from '../../toolkit'
-import { drawAircraft, drawL159Pose, drawRibbon, type CraftKind } from './aircraft'
+import { drawAircraft, drawGroundShade, drawL159Pose, drawRibbon, groundReach, type CraftKind } from './aircraft'
 import { drawClouds, type Cloud } from './clouds'
-import { SILHOUETTES } from './silhouettes'
 import { lowSun, opposingDisplay, sunArc } from './skyMath'
 
 /** Summer distance haze — everything far mixes toward this. */
@@ -54,21 +53,9 @@ const HAZE = '#d9e9f5'
 const LATE_HAZE = '#ecdcc2'
 /** Cool grey-navy of distant parked metal. */
 const METAL = '#333d49'
+/** The shade under it. */
+const SHADE = '#26333a'
 
-/** How far below its origin a silhouette's body reaches (max y of ring 0) —
- *  parked aircraft sit at y = groundline − size × this, so every kind's
- *  wheels land exactly on the stand no matter how its trace is centred. */
-const GROUND_REACH = new Map<CraftKind, number>()
-function groundReach(kind: CraftKind): number {
-  let v = GROUND_REACH.get(kind)
-  if (v === undefined) {
-    let m = 0
-    const ring = SILHOUETTES[kind][0]
-    for (let i = 1; i < ring.length; i += 2) if (ring[i] > m) m = ring[i]
-    GROUND_REACH.set(kind, (v = m))
-  }
-  return v
-}
 /** The procedural jet gear (l39/l159) drops wheels past the traced body. */
 const JET_GEAR_REACH = 0.169
 
@@ -451,11 +438,13 @@ export const renderAirshow: Renderer = (ctx, alpha, t, time, cfg) => {
       if (Math.abs(x - c17x) < unit * 0.058) continue
       const [kind, sz] = NOSE_ON[Math.floor(hash1(452 + cell * 9.1) * 3.999)]
       const size = unit * sz * (0.92 + j * 0.16)
+      drawGroundShade(g, x + (j - 0.5) * gap * 0.2, backY, size, SHADE, 0.3)
       drawAircraft(g, kind, {
         x: x + (j - 0.5) * gap * 0.2, y: backY - size * groundReach(kind), size, dir: 1,
         color: mixHex(METAL, HAZE, 0.3), alpha: 0.68 + j * 0.14, time: 0,
       })
     }
+    drawGroundShade(g, c17x, backY, unit * 0.085, SHADE, 0.34)
     drawAircraft(g, 'c17front', {
       x: c17x, y: backY - unit * 0.085 * groundReach('c17front'), size: unit * 0.085, dir: -1,
       color: mixHex(METAL, HAZE, 0.26), alpha: 0.78, time: 0,
@@ -484,6 +473,7 @@ export const renderAirshow: Renderer = (ctx, alpha, t, time, cfg) => {
     for (const [kind, xf, sz, dir, gear] of STATIC_LINE) {
       const size = unit * sz
       const reach = gear ? JET_GEAR_REACH : groundReach(kind)
+      drawGroundShade(g, w * xf, frontY, size, SHADE, 0.42)
       drawAircraft(g, kind, {
         x: w * xf, y: frontY - size * reach, size, dir, gear,
         color: parkedCol, glint: gear ? '#dfeefa' : undefined,

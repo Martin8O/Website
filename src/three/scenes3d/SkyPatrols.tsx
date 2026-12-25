@@ -65,6 +65,7 @@ import {
   warmPrograms,
   warmTextures,
 } from './surface'
+import { addRim, createRim, type Rim } from './rim'
 
 /** The registry's 'sky' entry: the two flypast beats, the chapter-02
  *  one-circle fight (CruiseBallet — the ballet showcase, ported), the
@@ -115,8 +116,18 @@ const VORTEX_SPAN = 0.022
 /** Per-pair material grade. The pass pair flies in the airshow's bright
  *  summer light — the airframe stays its real GRAY; the dusk pair reads
  *  darker, sitting inside the sunset's own light. */
-const GRADE_PASS = { mul: [0.97, 0.97, 0.97], envInt: 0.95 } as const
-const GRADE_DUSK = { mul: [0.66, 0.58, 0.63], envInt: 0.4 } as const
+const GRADE_PASS = {
+  mul: [0.97, 0.97, 0.97],
+  envInt: 0.95,
+  // The afternoon sun stands to the right, behind the pair.
+  rim: createRim('#ffe8bd', 1, 0.9, 0.25, -0.35),
+} as const
+const GRADE_DUSK = {
+  mul: [0.66, 0.58, 0.63],
+  envInt: 0.4,
+  // The red sun sits low on the right.
+  rim: createRim('#ff6a34', 0.9, 0.85, -0.1, -0.5),
+} as const
 
 // --- Soft point-sprite trail shaders ----------------------------------------
 // One soft round sprite per sample, heavily overlapped = homogeneous smoke —
@@ -277,7 +288,7 @@ function makeInstance(
   base: THREE.Group,
   armed: boolean,
   env: THREE.Texture,
-  grade: { mul: readonly [number, number, number]; envInt: number },
+  grade: { mul: readonly [number, number, number]; envInt: number; rim: Rim },
   tipStars: boolean,
 ): JetInstance {
   const model = base.clone(true)
@@ -340,6 +351,7 @@ function makeInstance(
       }
       if (std.map) std.map.anisotropy = 8
       if (std.color) std.color.multiply(new THREE.Color(...grade.mul))
+      addRim(std, grade.rim)
       std.envMap = env
       std.envMapIntensity = grade.envInt
       std.needsUpdate = true

@@ -68,6 +68,7 @@ import {
   warmPrograms,
   warmTextures,
 } from './surface'
+import { addRim, createRim } from './rim'
 
 type ActorId = 'c17' | 'apache' | 'f16' | 'mi17'
 
@@ -114,7 +115,7 @@ const KEY_INTENSITY = 2.4
  *  actor fell outside it and its shadow popped in and out). One ortho box
  *  covers the far take-off roll (z ≈ −140), the arriving/departing rotorcraft
  *  and the diving transport, so every silhouette always lands on the catcher.
- *  2048 map over the ±110 box (perf pass: was 4096/64 MB — PCFSoft's blur
+ *  2048 map over the ±110 box (perf pass: was 4096/64 MB — the PCF blur
  *  hides the halved texel density; verified A/B on the stands + landing). */
 const SHADOW_CENTER = new THREE.Vector3(5, -5, -95)
 const SHADOW_DIST = 185
@@ -135,6 +136,10 @@ const SHADOW_LAYER = 3
  *  desaturated toward sand — they sit against a white-hot sky. */
 const GRADE_MUL = new THREE.Color(0.9, 0.86, 0.79)
 const ENV_INTENSITY = 0.5
+/** The dusty sun on the edges: it hangs upper right BEHIND the actors. */
+const RIM = createRim('#ffdc94', 0.35, 0.5, 0.6, -0.6)
+/** Turning blades go without: on something so thin the line breaks into dashes. */
+const NO_RIM = createRim('#000000', 0, 0, 1, 0)
 
 /** Airlight: the haze colour the skins wash toward with camera distance
  *  (additive emissive — distance fades to the dusty horizon, the depth cue
@@ -234,7 +239,7 @@ function makeInstance(
   const root = base.clone(true)
   const mats: MatRec[] = []
   const spins: SpinRec[] = []
-  const cloned = new Map<THREE.Material, THREE.MeshStandardMaterial>()
+  const cloned = { still: new Map<THREE.Material, THREE.MeshStandardMaterial>(), turning: new Map<THREE.Material, THREE.MeshStandardMaterial>() }
   root.traverse((n) => {
     const spin = (n.userData as { spin?: SpinRec }).spin
     // C-17 engine fans stay STATIC (Martin R6: the spinning discs read wrong —
@@ -246,11 +251,14 @@ function makeInstance(
     mesh.receiveShadow = shadows
     const list = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
     const out: THREE.Material[] = []
+    let turns = false
+    for (let o: THREE.Object3D | null = n; o && o !== root; o = o.parent) if (id !== 'c17' && o.userData.spin) turns = true
+    const known = turns ? cloned.turning : cloned.still
     for (const m of list) {
-      let std = cloned.get(m)
+      let std = known.get(m)
       if (!std) {
         std = (m as THREE.MeshStandardMaterial).clone()
-        cloned.set(m, std)
+        known.set(m, std)
         if ('metalness' in std) {
           if (std.map) {
             std.map.anisotropy = 8
@@ -263,6 +271,10 @@ function makeInstance(
             std.roughness = 0.55
           }
           std.color?.multiply(GRADE_MUL)
+          addRim(std, turns ? NO_RIM : RIM)
+          // The Apache's skin glows by itself at full strength; most of that
+          // goes, so the sun models it like the others.
+          if (std.emissiveMap) std.emissiveIntensity *= 0.6
           if ('envMap' in std) {
             std.envMap = env
             std.envMapIntensity = ENV_INTENSITY
@@ -377,6 +389,7 @@ export function BagramActors({ frame, flight }: Scene3DProps) {
     key.shadow.camera.updateProjectionMatrix()
     key.shadow.bias = -0.0006
     key.shadow.normalBias = 0.05
+    key.shadow.radius = 1.2
     stage.add(key)
     stage.add(key.target)
     // The shadow catcher: an invisible plane lying exactly in bagramMath's
@@ -455,12 +468,6 @@ export function BagramActors({ frame, flight }: Scene3DProps) {
   const gl = useThree((s) => s.gl)
   const scene = useThree((s) => s.scene)
   const camera = useThree((s) => s.camera)
-
-  // Shadow maps (idempotent with the climb/ballet rigs — one stage flag).
-  useEffect(() => {
-    gl.shadowMap.enabled = true
-    gl.shadowMap.type = THREE.PCFSoftShadowMap
-  }, [gl])
 
   // GPU parking (surface.ts): the heaviest hero (4 GLBs + a 2048² shadow
   // map) leaves the GPU when the story is far from ch-03; re-warmed on

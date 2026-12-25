@@ -58,6 +58,7 @@ import {
   warmPrograms,
   warmTextures,
 } from './surface'
+import { addRim, createRim } from './rim'
 import { buildAIM9 } from './aim9'
 import { buildDropTank } from './droptank'
 import { setCamRigMask } from '../../canvas/camRig'
@@ -72,6 +73,8 @@ const LOAD_AT_POS = 1.6
  *  values washed the skins white against the bright 2D sky. */
 const GRAY = new THREE.Color('#a8aeb6')
 const ENV_INTENSITY = 0.65
+/** The noon sun on the edges: high, a little behind the pair. */
+const RIM = createRim('#fff4dc', 1, 0.1, 0.95, -0.3)
 
 /** Wingtip vapour — the showcase's faint wisps streaming off each tip,
  *  laid down at FIXED flow-intervals so the stream stays CONTINUOUS whether
@@ -293,6 +296,7 @@ function makeInstance(base: THREE.Group, env: THREE.Texture): JetInstance {
         std.color?.copy(GRAY)
       }
       if (std.map) std.map.anisotropy = 8
+      addRim(std, RIM)
       std.envMap = env
       // The canopy drinks far more environment than the skins — that
       // bright wrap-around IS the glass read.
@@ -432,8 +436,7 @@ export function CruiseBallet({ frame, flight }: Scene3DProps) {
     // hemisphere keep the shaded undersides alive, never black.
     const key = new THREE.DirectionalLight(0xfff6ea, 0)
     key.castShadow = true
-    const small = Math.min(window.innerWidth, window.innerHeight) < 720
-    key.shadow.mapSize.set(small ? 1024 : 2048, small ? 1024 : 2048)
+    key.shadow.mapSize.set(1024, 1024)
     key.shadow.camera.near = 20
     key.shadow.camera.far = 120
     key.shadow.camera.left = -26
@@ -441,7 +444,7 @@ export function CruiseBallet({ frame, flight }: Scene3DProps) {
     key.shadow.camera.top = 26
     key.shadow.camera.bottom = -26
     key.shadow.bias = -0.0004
-    key.shadow.normalBias = 0.02
+    key.shadow.normalBias = 0.05
     group.add(key, key.target)
     const fill = new THREE.DirectionalLight(0xcfe0f0, 0)
     fill.position.set(-14, -22, 10)
@@ -546,14 +549,6 @@ export function CruiseBallet({ frame, flight }: Scene3DProps) {
   const gl = useThree((s) => s.gl)
   const scene = useThree((s) => s.scene)
   const camera = useThree((s) => s.camera)
-
-  // Shadow maps for the noon rig — enabled once for the whole stage (only
-  // the ballet key casts, and it is culled with the group outside the
-  // beat, so the shadow pass costs nothing anywhere else in the story).
-  useEffect(() => {
-    gl.shadowMap.enabled = true
-    gl.shadowMap.type = THREE.PCFSoftShadowMap
-  }, [gl])
 
   // GPU parking (surface.ts): far from ch-02 the built jets' textures,
   // geometry buffers and the noon key's shadow map leave the GPU; the CPU

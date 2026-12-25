@@ -95,9 +95,13 @@ export function Stage3D({
         // Canvas re-render, silently switching off anything an effect set.
         // Costs nothing outside the beats — only their keys cast, and they
         // are culled/off with the scenes.
-        shadows
+        // 'percentage' = PCFShadowMap. three 0.182 no longer filters the "soft" type
+        // that a bare `shadows` picks: its shaders fall back to hard, blocky edges.
+        shadows="percentage"
         dpr={dpr}
-        gl={{ alpha: true, antialias: false, powerPreference: 'high-performance' }}
+        // Smooth edges where a pixel is large enough to show the steps; a dense
+        // display does not need them and would pay for four times the pixels.
+        gl={{ alpha: true, antialias: window.devicePixelRatio < 1.5, powerPreference: 'high-performance' }}
         // far 480 (was 130): the Bagram C-17 takes off from the FAR runway
         // strip (z ≈ −450) and would be frustum-clipped nearer. Every other
         // scene's geometry sits well inside 130 (star clouds bottom out at

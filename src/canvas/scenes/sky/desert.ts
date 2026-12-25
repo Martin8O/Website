@@ -45,12 +45,14 @@ import {
 // sit on and land on — they cannot desync. (Their shadows are REAL now — a
 // shadow-catcher plane in the 3D layer.)
 import { APACHE, MARK_HALF_R, MI17, PAD_APACHE, PAD_MI17, padScreen, type PadScreen } from '../../../three/bagramMath'
-import { drawAircraft, drawParkedAircraft } from './aircraft'
+import { drawAircraft, drawGroundShade, drawParkedAircraft, groundReach } from './aircraft'
 import { drawPuff } from './clouds'
 import { sunArc } from './skyMath'
 
 const STRUCT = '#4a3b2c'
 const HAZE = '#e8dcc0'
+/** The shade under parked aircraft. */
+const SHADE = '#2a2013'
 const WIRE = '#241c12'
 const CONCRETE = '#cfc3a4'
 
@@ -543,6 +545,7 @@ function paintBase(ctx: CanvasRenderingContext2D, alpha: number, t: number, tr: 
   // Four C-17s parked among the fighters, one row deeper (c-17 front.png) —
   // their tails tower over the flightline.
   for (const [frac, dir] of [[0.18, 1], [0.42, -1], [0.66, -1], [0.9, 1]] as const) {
+    drawGroundShade(ctx, wrapX(span * frac, apronOff), h * 0.7405, unit * 0.115, SHADE, condense * 0.42)
     drawParkedAircraft(ctx, 'c17front', {
       x: wrapX(span * frac, apronOff), y: h * 0.7405 - unit * 0.115 * 0.173, size: unit * 0.115, dir,
       color: mixHex('#3c3225', HAZE, 0.18), alpha: condense * 0.85, time: 0,
@@ -558,6 +561,7 @@ function paintBase(ctx: CanvasRenderingContext2D, alpha: number, t: number, tr: 
       const cell = Math.round((x + apronOff) / gap)
       const j = hash1(910 + cell * 5.7)
       if (j < 0.12) continue
+      drawGroundShade(ctx, x + (j - 0.5) * gap * 0.14, h * 0.7365, size, SHADE, condense * 0.4)
       drawParkedAircraft(ctx, 'f16front', {
         x: x + (j - 0.5) * gap * 0.14, y: h * 0.7365 - size * 0.258, size, dir: 1,
         color: mixHex('#3c3225', HAZE, 0.22), alpha: condense * 0.78, time: 0,
@@ -574,6 +578,7 @@ function paintBase(ctx: CanvasRenderingContext2D, alpha: number, t: number, tr: 
       const cell = Math.round((x + off) / gap)
       const j = hash1(940 + cell * 9.3)
       if (j < 0.35) continue // sparser than the nose-on stand (Martin: fewer)
+      drawGroundShade(ctx, x + (j - 0.5) * gap * 0.2, h * 0.766, size, SHADE, structA * 0.5)
       drawParkedAircraft(ctx, 'f16park', {
         x: x + (j - 0.5) * gap * 0.2, y: h * 0.766 - size * 0.189, size, dir: cell % 2 ? 1 : -1,
         color: mixHex('#3c3225', HAZE, 0.1), alpha: structA, time: 0,
@@ -581,10 +586,12 @@ function paintBase(ctx: CanvasRenderingContext2D, alpha: number, t: number, tr: 
     }
   }
   // Rotary stands: the parked Mi-17 (someone else's ride) + a parked Apache.
+  drawGroundShade(ctx, wrapX(span * 0.82, apronOff), h * 0.752 + unit * 0.085 * groundReach('mi17'), unit * 0.085, SHADE, structA * 0.5)
   drawParkedAircraft(ctx, 'mi17', {
     x: wrapX(span * 0.82, apronOff), y: h * 0.752, size: unit * 0.085,
     color: mixHex('#3c3225', HAZE, 0.1), alpha: structA, time: 0,
   })
+  drawGroundShade(ctx, wrapX(span * 0.3, apronOff), h * 0.757 + unit * 0.062 * groundReach('apache'), unit * 0.062, SHADE, structA * 0.5)
   drawParkedAircraft(ctx, 'apache', {
     x: wrapX(span * 0.3, apronOff), y: h * 0.757, size: unit * 0.062,
     color: mixHex('#3c3225', HAZE, 0.1), alpha: structA, time: 0,

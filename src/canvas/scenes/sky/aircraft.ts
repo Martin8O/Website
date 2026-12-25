@@ -23,6 +23,7 @@
 
 import { forgetBakes, keptCanvas } from '../../baked'
 import { TAU, rgba } from '../../toolkit'
+import { drawPuff } from './clouds'
 import { L159_POSE_AZS, L159_POSE_GRID, L159_REAR_GEAR } from './l159poses'
 import { L159P_GLASS, L159P_SEATS, L159_ROLL, SILHOUETTES, type SilhouetteKey, type SilhouetteRings } from './silhouettes'
 import { poseFold, rollFrame } from './skyMath'
@@ -381,6 +382,33 @@ export function drawAircraft(ctx: CanvasRenderingContext2D, kind: CraftKind, o: 
   craftTransform(ctx, o)
   ctx.globalAlpha = o.alpha
   paintCraft(ctx, kind, o, time)
+  ctx.restore()
+}
+
+/** How far below its origin a silhouette's body reaches (max y of ring 0) —
+ *  parked aircraft stand at y = groundline − size × this, so every kind's
+ *  wheels land exactly on the stand no matter how its trace is centred. */
+const GROUND_REACH = new Map<CraftKind, number>()
+export function groundReach(kind: CraftKind): number {
+  let v = GROUND_REACH.get(kind)
+  if (v === undefined) {
+    let m = 0
+    const ring = SILHOUETTES[kind][0]
+    for (let i = 1; i < ring.length; i += 2) if (ring[i] > m) m = ring[i]
+    GROUND_REACH.set(kind, (v = m))
+  }
+  return v
+}
+
+/** The soft shade under a craft `size` long that stands with its wheels at `y`.
+ *  Without it a parked silhouette floats over its stand. Both airfields have the
+ *  sun on the right, so it spills a little to the left. */
+export function drawGroundShade(
+  ctx: CanvasRenderingContext2D, x: number, y: number, size: number, color: string, alpha: number,
+): void {
+  if (alpha <= 0.004) return
+  ctx.save()
+  drawPuff(ctx, x - size * 0.06, y, size * 0.055, color, alpha, 10)
   ctx.restore()
 }
 
