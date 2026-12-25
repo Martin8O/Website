@@ -4,6 +4,25 @@ Short, dated records of *why*. Newest on top. Detail in the linked history/notes
 
 ---
 
+### ADR-112 — Real clouds and birds in the sky scenes (2026-12-25)
+1. **The clouds are pictures of small cloud volumes, lit offline** (light dying out on its way through the cloud, darker
+   folds, soft edges) and packed into one 165 KB sheet. Colour in the sheet is light and alpha is cover, so each scene
+   tints the same clouds with its own two colours. The tinted copies are kept; drawing a cloud is one image copy.
+2. **Climb:** torn shreds, small cumulus and a pale overcast ceiling in perspective. **Above the clouds:** a closed white
+   sea in nine rows with tall clouds on the horizon, the same on both sides of the hand-over. **Airshow:** cumulus.
+3. **The soft shadow on the sea belongs to what stands over it.** It follows the presence of the text and of the head-up
+   display and is never stronger than the text.
+4. **The old puffs stay** for smoke, mist and dust, and stand in for the clouds until the sheet arrives.
+5. **The opening's birds** are silhouettes that beat their wings and then glide.
+6. **Fixed on the way:** the text layer now hears when a 3D hero goes live. Before, the climb's text stayed hidden if the
+   aircraft finished loading while the page stood still near 21 %.
+
+*Tried and dropped:* a dark, stormy ceiling (too heavy) and a shadow on the sea that was always there (it read as a stain).
+*Not used:* filmic tone mapping, because the 3D layer must keep the colours of the painted world.
+
+*Measured, integrated graphics, production build, 2560×1488 @2:* 60 fps before and after at 21, 25, 29 and 36.5 % of the
+page. The gain is the look, not the speed. Tests stay at 415.
+
 ### ADR-111 — The opening plays a famous chess game; the evening sky warms gently (2026-12-25)
 1. **The end of Morphy's Opera Game (Paris 1858) is played by the scroll,** 13.Rxd7 to 17.Rd8#, on an 8×8 board in true
    perspective inside an endless chequered plain. The position is a pure function of scroll, so scrolling back takes the
