@@ -4,6 +4,23 @@ Short, dated records of *why*. Newest on top. Detail in the linked history/notes
 
 ---
 
+### ADR-113 — Aircraft lit from the painted sun, soft shadows (2026-12-25)
+1. **A rim of light** runs along the edges turned toward each scene's sun. It is added in the skin's own shader (`rim.ts`),
+   with the sun's direction fixed on screen like the painted sun itself, so it needs no extra light or pass. It dims with
+   the cloud ceiling in the climb. Rotor blades go without it: on something so thin it breaks into dashes.
+2. **Shadows are really soft now.** three 0.182 no longer filters the old soft setting and silently drew hard, blocky
+   shadows; the stage now asks for the filtered type in one place.
+3. **Skins are lit from the right side.** 9–21 % of the surface of the Apache, F-16, C-17 and Mi-17 models is wound the wrong
+   way round. The shader takes the outside from the triangle itself. Asking only whether the normal points away from the eye
+   was tried and dropped: near the outline it also turned correct surfaces.
+4. **Smooth edges** only below a pixel density of 1.5; above it the pixels are fine enough.
+5. **Parked aircraft** in the desert and at the airshow stand on a soft shade, in the 2D world too.
+6. The Apache's own glow is down to 60 %, and the dogfight's shadow map is a quarter of its former size.
+
+*Not used:* filmic tone mapping and baked occlusion. *Measured, integrated graphics, production build, 2560×1440 @1, fastest
+third of frames:* dogfight 9.2–10.0 ms before, 9.8–11.0 ms after; desert no clear difference. 60 fps needs 16.7 ms. The gain
+is the look, not the speed. Tests stay at 415.
+
 ### ADR-112 — Real clouds and birds in the sky scenes (2026-12-25)
 1. **The clouds are pictures of small cloud volumes, lit offline** (light dying out on its way through the cloud, darker
    folds, soft edges) and packed into one 165 KB sheet. Colour in the sheet is light and alpha is cover, so each scene
