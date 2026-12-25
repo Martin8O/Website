@@ -6,7 +6,8 @@
  *
  * `drawBaked` aligns the bake to device pixels and paints it at full strength; the
  * scene's cross-fade alpha is applied at blit time, so a fade never re-bakes
- * and the part dissolves as one image.
+ * and the part dissolves as one image. A scene that follows scroll alone may
+ * also be baked while the scroll rests, its fade included, and released after.
  */
 
 import { requestRepaint } from './repaint'
@@ -34,6 +35,14 @@ export function keptCanvas(
 /** Paints every bake again on its next use. */
 export function forgetBakes(): void {
   for (const bake of bakes.values()) bake.key = ''
+}
+
+/** Frees the memory of a bake that is not needed for now. */
+export function releaseBake(id: string): void {
+  const bake = bakes.get(id)
+  if (!bake || bake.key === '') return
+  bake.key = ''
+  bake.canvas.width = 0
 }
 
 /**

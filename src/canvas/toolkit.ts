@@ -10,6 +10,8 @@
  * context around their own `globalAlpha` writes.
  */
 
+import { forgetBakes, keptCanvas } from './baked'
+
 export const TAU = Math.PI * 2
 
 export function clamp01(n: number): number {
@@ -186,10 +188,10 @@ export function beginSoftLayer(
   const cw = Math.max(1, Math.ceil(w * scale))
   const ch = Math.max(1, Math.ceil(h * scale))
   if (!s || s.scale !== scale) {
-    const c = document.createElement('canvas')
-    const g = c.getContext('2d')
-    if (!g) return null
-    s = { c, g, scale }
+    // A bake may hold this layer, copied while it was lost.
+    const kept = keptCanvas(forgetBakes)
+    if (!kept) return null
+    s = { c: kept.canvas, g: kept.g, scale }
     softLayers.set(id, s)
   }
   if (s.c.width !== cw || s.c.height !== ch) {
@@ -317,6 +319,10 @@ export type RidgeOptions = {
    *  streaming by, never remodelling. */
   scrollX?: number
   alpha?: number
+  /** For a fill clipped above `cut`: valleys reaching deeper are levelled at
+   *  it. The shape above `cut` keeps every pixel; the smaller outline fills
+   *  faster. */
+  cut?: number
 }
 
 /** A hill/ridge silhouette from summed sines — cheap, organic, deterministic. */
@@ -350,17 +356,24 @@ export function traceRidge(ctx: CanvasRenderingContext2D, o: Omit<RidgeOptions, 
   // shape, on screen or off it.
   const first = Math.floor((off / o.w) * steps)
   const last = first + steps + (scrolled ? 1 : 0)
-  ctx.moveTo((first / steps) * o.w - off, o.bottom)
-  for (let i = first; i <= last; i++) {
-    const x = (i / steps) * o.w - off
+  const yAt = (i: number) => {
     const u = (i / steps) * TAU
-    const yv =
+    return (
       o.y -
       o.amp *
         (0.55 * Math.sin(u * 1.0 + p1 + shift) +
           0.3 * Math.sin(u * f2 + p2 + shift * 1.7) +
           0.15 * Math.sin(u * f3 + p3))
-    ctx.lineTo(x, yv)
+    )
+  }
+  const cut = o.cut ?? Infinity
+  ctx.moveTo((first / steps) * o.w - off, o.bottom)
+  for (let i = first; i <= last; i++) {
+    const yv = yAt(i)
+    // Only a vertex whose neighbours are below the cut too: an edge that
+    // crosses it keeps its slope.
+    const level = yv > cut && yAt(i - 1) > cut && yAt(i + 1) > cut
+    ctx.lineTo((i / steps) * o.w - off, level ? cut : yv)
   }
   ctx.lineTo((last / steps) * o.w - off, o.bottom)
   ctx.closePath()

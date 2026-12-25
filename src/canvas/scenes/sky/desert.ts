@@ -23,7 +23,8 @@
  * Scroll pans slowly across the vast base — layered speeds carry the size.
  */
 
-import type { Renderer } from '../../types'
+import { drawBaked, releaseBake } from '../../baked'
+import type { SceneConfig, Renderer } from '../../types'
 import {
   TAU,
   beginSoftLayer,
@@ -208,13 +209,12 @@ function drawGroundKit(
   }
 }
 
-export const renderDesert: Renderer = (ctx, alpha, t, time, cfg) => {
+/** The desert behind its live parts: sky, mountains, ground, base and parked
+ *  rows. Nothing in it moves by itself — it follows scroll alone. */
+function paintBase(ctx: CanvasRenderingContext2D, alpha: number, t: number, tr: number, cfg: SceneConfig): void {
   const { w, h } = cfg
   const unit = Math.min(w, h)
   const horizonY = h * 0.6
-  // Continuous pan clock — the world keeps streaming through both seams
-  // (ADR-012); story beats keep the clamped `t`.
-  const tr = cfg.tRaw ?? t
   // Dark silhouettes CONDENSE gradually out of the haze while the previous
   // scene dissolves — never popping in at full strength mid cross-fade.
   const condense = alpha * alpha * alpha
@@ -285,14 +285,15 @@ export const renderDesert: Renderer = (ctx, alpha, t, time, cfg) => {
     layers: ReadonlyArray<readonly [number, number, number, number]>,
     color: string,
     bottom: number,
+    cut?: number,
   ) => {
     if (alpha < 1) {
-      for (const [y, amp, seed, scrollX] of layers) drawRidge(ctx, { w, y, amp, seed, color, bottom, scrollX, alpha })
+      for (const [y, amp, seed, scrollX] of layers) drawRidge(ctx, { w, y, amp, seed, color, bottom, scrollX, alpha, cut })
       return
     }
     ctx.fillStyle = color
     ctx.beginPath()
-    for (const [y, amp, seed, scrollX] of layers) traceRidge(ctx, { w, y, amp, seed, bottom, scrollX })
+    for (const [y, amp, seed, scrollX] of layers) traceRidge(ctx, { w, y, amp, seed, bottom, scrollX, cut })
     ctx.fill()
   }
   const snowRange = (
@@ -304,7 +305,7 @@ export const renderDesert: Renderer = (ctx, alpha, t, time, cfg) => {
     for (const [snowY, col, phase] of snowlines) {
       ctx.save()
       snowClip(snowY, phase)
-      fillRange(layers, col, snowY + h * 0.012)
+      fillRange(layers, col, snowY + h * 0.012, snowY + h * 0.012)
       ctx.restore()
     }
   }
@@ -351,32 +352,6 @@ export const renderDesert: Renderer = (ctx, alpha, t, time, cfg) => {
     ],
     alpha,
   )
-
-  // --- An F-16 pair holding in the overhead pattern — others fly them here --
-  // Skipped while the 3D layer owns the flying actors (E4 BagramActors —
-  // the real F-16 two-ship races its time-driven track up there instead).
-  if (!cfg.hero3d) {
-    const cx = w * 0.52
-    const cy = h * 0.155
-    const rx = w * 0.27
-    const ry = h * 0.05
-    const orbit = time * 0.29 + tr * 2.6
-    for (const phase of [0, Math.PI]) {
-      const a = orbit + phase
-      const s = Math.sin(a)
-      const dir: 1 | -1 = s > 0 ? -1 : 1
-      drawAircraft(ctx, 'f16', {
-        x: cx + Math.cos(a) * rx,
-        y: cy + s * ry,
-        size: unit * 0.052 * (0.85 + 0.3 * s),
-        dir,
-        tilt: dir * 0.09,
-        color: mixHex('#3f3c35', HAZE, 0.42 - 0.14 * s),
-        alpha: condense * (0.6 + 0.18 * s),
-        time,
-      })
-    }
-  }
 
   // --- The RUNWAY along the horizon (a real airfield has one) ----------------
   const rwyTop = h * 0.606
@@ -650,38 +625,13 @@ export const renderDesert: Renderer = (ctx, alpha, t, time, cfg) => {
     ctx.restore()
   }
 
-  // --- The Mi-17 transport beat — TWO ships in trail (the ride out). Timed
-  // to Martin's scroll steps: they enter right as the Apache pair nears the
-  // tower and are OVER the tower one step later (42%), passing the Apaches.
-  // In hero3d mode the REAL Mi-17 departs its tower-side heliport instead. --
-  const heliIn = smoothstep(0.12, 0.46, t)
-  if (!cfg.hero3d && heliIn > 0.001 && heliIn < 0.999) {
-    const hx = lerp(w * 1.12, -w * 0.12, heliIn)
-    for (const i of [0, 1]) {
-      const bob = Math.sin(time * 1.3 + i * 2.1) * h * 0.006
-      drawAircraft(ctx, 'mi17', {
-        x: hx + i * unit * 0.17, y: h * (0.315 - i * 0.022) + bob,
-        size: unit * (0.11 - i * 0.012), dir: -1,
-        color: '#41372a', glint: '#e8dcc0', alpha: condense * (0.95 - i * 0.08), time,
-      })
-    }
-  }
+}
 
-  // --- An Apache pair transits low as the C-17 departs -----------------------
-  // In hero3d mode the REAL pair sweeps in through the left and lands on
-  // the apron heliport instead.
-  const apIn = smoothstep(0.02, 0.5, t)
-  if (!cfg.hero3d && apIn > 0.001 && apIn < 0.999) {
-    const lead = lerp(-w * 0.15, w * 1.15, apIn)
-    for (const i of [0, 1]) {
-      const bob = Math.sin(time * 1.5 + i * 1.7) * h * 0.005
-      drawAircraft(ctx, 'apache', {
-        x: lead - i * unit * 0.1, y: h * (0.472 + i * 0.03) + bob,
-        size: unit * (0.072 - i * 0.007), dir: 1,
-        color: '#3a3125', alpha: condense * 0.92, time,
-      })
-    }
-  }
+/** The near perimeter and roadblocks, in front of everything that flies. */
+function paintPerimeter(ctx: CanvasRenderingContext2D, alpha: number, tr: number, cfg: SceneConfig): void {
+  const { w, h } = cfg
+  const unit = Math.min(w, h)
+  const condense = alpha * alpha * alpha
 
   // --- The perimeter: T-wall runs w/ guard towers + chain-link sections -----
   // (bagram ochrana.jpg: concrete panels, concertina on top, a round tower.)
@@ -868,6 +818,107 @@ export const renderDesert: Renderer = (ctx, alpha, t, time, cfg) => {
       ctx.fillRect(bx + bw * 0.455, yTop - h * 0.018, Math.max(2, w * 0.003), h * 0.006)
     }
     ctx.restore()
+  }
+
+}
+
+/** How long the scroll has stood still, and where. A check of the kept pictures
+ *  must paint one position at least ten times. */
+const rest = { at: '', frames: 0 }
+
+export const renderDesert: Renderer = (ctx, alpha, t, time, cfg) => {
+  const { w, h } = cfg
+  const unit = Math.min(w, h)
+  // Continuous pan clock — the world keeps streaming through both seams
+  // (ADR-012); story beats keep the clamped `t`.
+  const tr = cfg.tRaw ?? t
+  const condense = alpha * alpha * alpha
+
+  // The base and the perimeter follow scroll alone, so once the scroll rests
+  // they are laid down as finished pictures; aircraft, dust and haze stay live.
+  // With the 3D aircraft nothing flies between the two: one picture holds both.
+  // Mid-fade the picture is as translucent as its parts, which composes the same.
+  const flying2D = !cfg.hero3d
+  const at = `${tr}:${t}:${alpha}:${w}x${h}:${flying2D}`
+  rest.frames = rest.at === at ? rest.frames + 1 : 0
+  rest.at = at
+  const resting = rest.frames > 8
+  if (rest.frames === 0) {
+    releaseBake('desert-base')
+    releaseBake('desert-perimeter')
+  }
+  if (resting) {
+    drawBaked(ctx, 'desert-base', at, 0, 0, w, h, 1, (g) => {
+      paintBase(g, alpha, t, tr, cfg)
+      if (!flying2D) paintPerimeter(g, alpha, tr, cfg)
+    })
+  } else {
+    paintBase(ctx, alpha, t, tr, cfg)
+  }
+
+  // --- An F-16 pair holding in the overhead pattern — others fly them here --
+  // Skipped while the 3D layer owns the flying actors (E4 BagramActors —
+  // the real F-16 two-ship races its time-driven track up there instead).
+  if (!cfg.hero3d) {
+    const cx = w * 0.52
+    const cy = h * 0.155
+    const rx = w * 0.27
+    const ry = h * 0.05
+    const orbit = time * 0.29 + tr * 2.6
+    for (const phase of [0, Math.PI]) {
+      const a = orbit + phase
+      const s = Math.sin(a)
+      const dir: 1 | -1 = s > 0 ? -1 : 1
+      drawAircraft(ctx, 'f16', {
+        x: cx + Math.cos(a) * rx,
+        y: cy + s * ry,
+        size: unit * 0.052 * (0.85 + 0.3 * s),
+        dir,
+        tilt: dir * 0.09,
+        color: mixHex('#3f3c35', HAZE, 0.42 - 0.14 * s),
+        alpha: condense * (0.6 + 0.18 * s),
+        time,
+      })
+    }
+  }
+
+  // --- The Mi-17 transport beat — TWO ships in trail (the ride out). Timed
+  // to the scroll steps: they enter right as the Apache pair nears the
+  // tower and are OVER the tower one step later (42%), passing the Apaches.
+  // In hero3d mode the REAL Mi-17 departs its tower-side heliport instead. --
+  const heliIn = smoothstep(0.12, 0.46, t)
+  if (!cfg.hero3d && heliIn > 0.001 && heliIn < 0.999) {
+    const hx = lerp(w * 1.12, -w * 0.12, heliIn)
+    for (const i of [0, 1]) {
+      const bob = Math.sin(time * 1.3 + i * 2.1) * h * 0.006
+      drawAircraft(ctx, 'mi17', {
+        x: hx + i * unit * 0.17, y: h * (0.315 - i * 0.022) + bob,
+        size: unit * (0.11 - i * 0.012), dir: -1,
+        color: '#41372a', glint: '#e8dcc0', alpha: condense * (0.95 - i * 0.08), time,
+      })
+    }
+  }
+
+  // --- An Apache pair transits low as the C-17 departs -----------------------
+  // In hero3d mode the REAL pair sweeps in through the left and lands on
+  // the apron heliport instead.
+  const apIn = smoothstep(0.02, 0.5, t)
+  if (!cfg.hero3d && apIn > 0.001 && apIn < 0.999) {
+    const lead = lerp(-w * 0.15, w * 1.15, apIn)
+    for (const i of [0, 1]) {
+      const bob = Math.sin(time * 1.5 + i * 1.7) * h * 0.005
+      drawAircraft(ctx, 'apache', {
+        x: lead - i * unit * 0.1, y: h * (0.472 + i * 0.03) + bob,
+        size: unit * (0.072 - i * 0.007), dir: 1,
+        color: '#3a3125', alpha: condense * 0.92, time,
+      })
+    }
+  }
+
+  if (!resting) paintPerimeter(ctx, alpha, tr, cfg)
+  else if (flying2D) {
+    const top = h * 0.66
+    drawBaked(ctx, 'desert-perimeter', at, 0, top, w, h * 0.98 - top, 1, (g) => paintPerimeter(g, alpha, tr, cfg))
   }
 
   // --- Dust: drifting grains + two long haze banks ---------------------------

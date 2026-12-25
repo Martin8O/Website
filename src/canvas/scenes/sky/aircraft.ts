@@ -402,7 +402,10 @@ export function drawParkedAircraft(ctx: CanvasRenderingContext2D, kind: CraftKin
   const key = `${kind}:${o.dir ?? 1}:${o.size}:${o.tilt ?? 0}:${o.gear ?? 0}:${o.color}:${o.glint ?? ''}:${scale}`
   let stamp = stamps.get(key)
   if (!stamp) {
-    const kept = keptCanvas(() => stamps.delete(key))
+    const kept = keptCanvas(() => {
+      stamps.delete(key)
+      forgetBakes() // a bake may hold this stamp, painted while it was lost
+    })
     if (!kept) {
       drawAircraft(ctx, kind, o)
       return
