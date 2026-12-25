@@ -55,13 +55,30 @@ export const HERO_3D: ReadonlySet<Sky> = new Set<Sky>(['climb', 'cruise', 'deser
  * is actually LIVE (chunk fetched, GLBs decoded), and returns the instant it
  * stops being live (unmount, reduced-motion flip, a failed model fetch never
  * reports ready). Mutated by the 3D scene, read by the 2D stage every frame —
- * a module-level channel on purpose: no React between two render loops.
+ * a module-level channel on purpose: no React between two render loops. The
+ * DOM text layer has no loop of its own, so it subscribes.
  */
 const heroReady = new Set<Sky>()
+const heroListeners = new Set<() => void>()
+let heroChanges = 0
 
 export function setHero3DReady(sky: Sky, ready: boolean): void {
+  if (heroReady.has(sky) === ready) return
   if (ready) heroReady.add(sky)
   else heroReady.delete(sky)
+  heroChanges++
+  for (const listener of heroListeners) listener()
+}
+
+/** Call `listener` whenever a hero goes live or stops being live. */
+export function subscribeHeroes(listener: () => void): () => void {
+  heroListeners.add(listener)
+  return () => heroListeners.delete(listener)
+}
+
+/** A number that changes with every such flip (a store snapshot). */
+export function heroFlips(): number {
+  return heroChanges
 }
 
 /** Should the 2D scene paint its own hero aircraft this frame? */

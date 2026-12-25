@@ -1,17 +1,20 @@
 /**
- * Cloud rendering for the SKY family. The primitive is a soft "puff" — an
- * offscreen radial-gradient sprite built once per colour and drawn scaled —
- * composed into sheep-backed cumulus lobes, a perspective cloud SEA (the
- * emotional stage of the pilot arc), and a flat overhead DECK (what the climb
- * punches through). The sprite cache is a pure render detail: the same inputs
- * still paint the same frame.
+ * Cloud rendering for the SKY family: a perspective cloud SEA (the emotional
+ * stage of the pilot arc), a flat overhead DECK (what the climb punches
+ * through) and single clouds, all laid down from the pictures in ./cloudArt.
+ * The soft "puff" — a radial-gradient sprite built once per colour and drawn
+ * scaled — stays for smoke, mist and dust, and stands in for the clouds until
+ * the pictures arrive.
  *
  * Alpha convention: as in the toolkit, alphas are FINAL values. `drawPuff`
  * writes `globalAlpha` without save/restore for speed — callers wrap a batch
  * in save/restore (the sea/deck helpers here already do).
  */
 
-import { fillVerticalGradient, hash1, mixHex, rgba } from '../../toolkit'
+import { CHAPTERS } from '../../../data/chapters'
+import { cardOpacityWindowed } from '../../../timeline'
+import { beginSoftLayer, commitSoftLayer, fillVerticalGradient, hash1, mixHex, rgba, smoothstep } from '../../toolkit'
+import { cloudSheet, drawCloud, type CloudKind } from './cloudArt'
 
 const SPRITE_R = 64
 const spriteCache = new Map<string, HTMLCanvasElement>()
@@ -83,30 +86,66 @@ export function drawPuff(
   ctx.drawImage(puffSprite(color), x - r * sx, y - r, r * 2 * sx, r * 2)
 }
 
-/** drawPuff with the sprite already resolved — the sea's hot loop resolves
- *  each row's few colours ONCE and blits, instead of re-mixing/parsing a
- *  colour string per puff (~550 passes per sea per frame saved). */
-function drawPuffSprite(
-  ctx: CanvasRenderingContext2D,
-  sprite: HTMLCanvasElement,
-  x: number,
-  y: number,
-  r: number,
-  alpha: number,
+/** A cloud of a few puffs, for the moments before the pictures arrive. */
+function drawPuffCloud(
+  ctx: CanvasRenderingContext2D, x: number, foot: number, width: number, lit: string, shade: string, alpha: number,
 ): void {
-  if (alpha <= 0.004 || r <= 0.5) return
-  ctx.globalAlpha = alpha
-  ctx.drawImage(sprite, x - r, y - r, r * 2, r * 2)
+  const r = width * 0.27
+  const y = foot - r * 0.8
+  drawPuff(ctx, x, y + r * 0.35, r * 1.05, shade, alpha * 0.5)
+  drawPuff(ctx, x - r * 0.5, y + r * 0.12, r * 0.6, lit, alpha * 0.85)
+  drawPuff(ctx, x + r * 0.45, y + r * 0.15, r * 0.55, lit, alpha * 0.8)
+  drawPuff(ctx, x, y, r * 0.72, lit, alpha * 0.95)
+}
+
+export type Cloud = { x: number; foot: number; width: number; index: number; mirror?: boolean; alpha: number }
+
+/** Clouds of one kind and colour, kept under `id` (see `cloudSheet`). */
+export function drawClouds(
+  ctx: CanvasRenderingContext2D, id: string, kind: CloudKind, lit: string, shade: string, clouds: readonly Cloud[],
+): void {
+  const art = cloudSheet(id, kind, lit, shade)
+  ctx.save()
+  for (const c of clouds) {
+    if (c.alpha <= 0.004) continue
+    if (!art) {
+      drawPuffCloud(ctx, c.x, c.foot, c.width, lit, shade, c.alpha)
+      continue
+    }
+    ctx.globalAlpha = c.alpha
+    drawCloud(ctx, art, c.index, c.x, c.foot, c.width, c.mirror)
+  }
+  ctx.restore()
+}
+
+const TAU = Math.PI * 2
+const wrap = (v: number, span: number) => ((v % span) + span) % span
+
+/** Three far towers standing on the sea's horizon — scale for the vastness.
+ *  The climb and the cruise share them, on one `clock`. */
+export function drawFarTowers(
+  ctx: CanvasRenderingContext2D, w: number, h: number, horizonY: number, clock: number, alpha: number,
+): void {
+  const clouds: Cloud[] = []
+  for (let i = 0; i < 3; i++) {
+    const width = Math.min(h, w * 1.1) * (0.17 + hash1(152 + i * 17) * 0.17)
+    const u = wrap(0.12 + i * 0.36 + hash1(140 + i * 31) * 0.14 - clock * 0.3, 1)
+    const x = u * (w + width * 2) - width
+    // Thinner in the middle, behind the head-up display.
+    const thin = 1 - 0.6 * Math.exp(-Math.pow((x / w - 0.55) / 0.13, 2))
+    clouds.push({ x, foot: horizonY + h * 0.012, width, index: i, alpha: alpha * 0.9 * thin })
+  }
+  drawClouds(ctx, 'towers', 'tower', '#e3eef9', '#9dbede', clouds)
 }
 
 // ---------------------------------------------------------------------------
-// The cumulus sea — rows of sheep-backed puffs in perspective
+// The cumulus sea — rows of heaped clouds in perspective
 // ---------------------------------------------------------------------------
 
 export type CloudSeaOptions = {
   w: number
   h: number
-  /** The sea's visual horizon; puff rows fill from here to the bottom. */
+  /** The sea's visual horizon; the rows fill from here to the bottom. */
   horizonY: number
   /** Sun-lit crest colour / shadow between crests / distance-haze colour. */
   lit: string
@@ -122,10 +161,64 @@ export type CloudSeaOptions = {
   /** How strongly scroll streams the sea horizontally (default gentle 0.055;
    *  scenes where scroll IS the forward motion pass much more). */
   drift?: number
-  /** Reference height for row layout (count/spacing). Defaults to `h`; pass
-   *  a CONSTANT when `h` itself animates (the looming deck), so puffs keep
-   *  their lanes and only drift/size move — never a re-shuffle. */
-  refH?: number
+  /** How present (0..1) the chapter text and the head-up display over the sea
+   *  are: the shadow behind each must never show without it. A narrow or upright
+   *  screen shades the whole band under its centred text instead. */
+  behind: { text: number; hud: number }
+}
+
+const SEA_SHADOW = '#4a76ab'
+
+const CRUISE = CHAPTERS.findIndex((c) => c.sky === 'cruise')
+const { cardFull: CARD = [-0.5, 0.5], cardEase: CARD_EASE } = CHAPTERS[CRUISE]
+
+/** The presence behind the text of "Above the clouds" at story position `pos`:
+ *  it eases in once the text stands, and is never stronger than the text. */
+export function behindCruiseText(pos: number): number {
+  return cardOpacityWindowed(pos, CRUISE, CARD, CARD_EASE) * smoothstep(CARD[0], CARD[0] + 0.06, pos - CRUISE)
+}
+
+/** How far the L-39 has become the L-159 at the climb's clock `t`; `m` re-times
+ *  that story while the 3D heroes fly it. The head-up display comes on at 0.2. */
+export function toL159At(t: number, m: (x: number) => number): number {
+  return smoothstep(m(0.8), m(0.88), t)
+}
+
+/** The presence behind the head-up display. The climb and the cruise both read it
+ *  from the climb's clock, so the sea does not darken at the cut between them. */
+export function behindHud(t: number, m: (x: number) => number): number {
+  return smoothstep(0.2, 1, toL159At(t, m))
+}
+
+const SEA_ROWS = 9
+
+type SeaColors = Pick<CloudSeaOptions, 'lit' | 'shade' | 'haze'>
+
+/** Row `i` of the sea (0 the farthest) on a screen `h` high: its size, its colours
+ *  and its clouds in two tints, away from the sun and in full light toward it. */
+function seaRow(i: number, h: number, density: number, o: SeaColors) {
+  const d = (i + 1) / SEA_ROWS // 0+ at the horizon → 1 nearest
+  const depth = Math.pow(d, 1.7)
+  const r = (0.022 + 0.13 * depth) * h
+  const width = r * 3.5
+  // Far rows dissolve into the haze.
+  const hazeMix = Math.pow(1 - d, 1.5) * 0.75
+  const shade = mixHex(o.shade, o.haze, hazeMix)
+  const dimLit = mixHex(mixHex(o.shade, o.lit, 0.8), o.haze, hazeMix)
+  const sunLit = mixHex(o.lit, o.haze, hazeMix * 0.7)
+  const scale = Math.min(1, Math.ceil((width * 1.35 * density) / 500 / 0.125) * 0.125)
+  const dim = cloudSheet(`sea-${i}`, 'sea', dimLit, shade, scale)
+  const sun = cloudSheet(`sea-${i}-sun`, 'sea', sunLit, mixHex(shade, sunLit, 0.22), scale)
+  return { depth, r, width, shade, dimLit, sunLit, dim, sun }
+}
+
+let warmed = 0
+
+/** Tints one row of the sea ahead of its first use. Called on the frames the
+ *  white-out covers, so the sea does not have to tint all of them at once in the
+ *  frame that breaks out of it. */
+export function warmCloudSea(ctx: CanvasRenderingContext2D, h: number, colors: SeaColors): void {
+  seaRow(warmed++ % SEA_ROWS, h, ctx.getTransform().a, colors)
 }
 
 export function drawCloudSea(ctx: CanvasRenderingContext2D, o: CloudSeaOptions): void {
@@ -149,59 +242,85 @@ export function drawCloudSea(ctx: CanvasRenderingContext2D, o: CloudSeaOptions):
     o.alpha,
   )
 
-  const rows = 6
+  // The layer under the heaps: pale and bluish, so a gap between two clouds
+  // looks down on more cloud.
+  fillVerticalGradient(
+    ctx, 0, o.horizonY, o.w, seaH,
+    [
+      [0, rgba(o.haze, 0)],
+      [0.05, rgba(o.haze, 0.9)],
+      [0.25, rgba(mixHex(o.shade, o.haze, 0.62), 0.9)],
+      [1, rgba(mixHex(o.shade, o.haze, 0.3), 0.95)],
+    ],
+    o.alpha,
+  )
+
+  const density = ctx.getTransform().a
   ctx.save()
-  for (let i = 0; i < rows; i++) {
-    const d = (i + 1) / rows // 0+ at the horizon → 1 nearest
-    const depth = Math.pow(d, 1.7)
-    const y = o.horizonY + depth * seaH * 0.9
-    const r = (0.022 + 0.13 * depth) * o.h
-    // Layout (lanes/coverage) comes from the stable reference height, so a
-    // growing sea (the approaching deck) scales sizes without re-shuffling.
-    const spacing = (0.022 + 0.13 * depth) * (o.refH ?? o.h) * 1.55
-    const count = Math.min(Math.ceil(o.w / spacing) + 2, 40)
+  for (let i = 0; i < SEA_ROWS; i++) {
+    const { depth, r, width, shade, dimLit, sunLit, dim, sun } = seaRow(i, o.h, density, o)
+    // The farthest rows stand up from the horizon and break its line.
+    const foot = o.horizonY + depth * seaH * 0.98 + r * 0.95 * Math.min(1, 0.1 + depth * 5)
+    const spacing = r * 1.8
+    const margin = width * 0.75
+    const span = o.w + margin * 2
+    const count = Math.min(Math.ceil(span / spacing), 48)
     // NEGATIVE: the aircraft flies right, so the world streams right→left.
     const drift = -(o.t * (o.drift ?? 0.055) * (0.25 + depth) + o.time * 0.0016 * depth)
     const rowSeed = seed + i * 57.3
-    // Far rows dissolve into the haze.
-    const hazeMix = Math.pow(1 - d, 1.6) * 0.72
-    const span = o.w + spacing * 2
-    // Row-constant colours resolved to sprites ONCE: the shadow tone varies
-    // only with hazeMix, and the lit tone only with the sun proximity —
-    // quantized to 16 buckets (puffSprite itself quantizes channels to
-    // 8 steps, so bucketed inputs collapse to essentially the same sprites).
-    const shSprite = puffSprite(mixHex(o.shade, o.haze, hazeMix))
-    const topSprites: (HTMLCanvasElement | undefined)[] = new Array(17)
     for (let k = 0; k < count; k++) {
-      const u = (((k / count + drift + hash1(rowSeed + k * 7.7) * 0.5) % 1) + 1) % 1
-      const x = u * span - spacing
-      const jy = (hash1(rowSeed + k * 3.1) - 0.5) * r * 0.5
-      const js = 0.72 + hash1(rowSeed + k * 11.7) * 0.55
-      const sunProx = Math.exp(-Math.pow((x - o.sunX) / (o.w * 0.45), 2))
-      const bucket = Math.round(sunProx * 16)
-      let topSprite = topSprites[bucket]
-      if (!topSprite) {
-        topSprite = puffSprite(
-          mixHex(mixHex(o.shade, o.lit, 0.45 + 0.55 * (bucket / 16)), o.haze, hazeMix),
-        )
-        topSprites[bucket] = topSprite
+      const u = wrap(k / count + drift + (hash1(rowSeed + k * 7.7) - 0.5) * (0.9 / count), 1)
+      const x = u * span - margin
+      // Heaps gather in groups: long swells run through each row.
+      const v = (k / count) * TAU
+      const swell = 0.5 + 0.28 * Math.sin(v * 2 + rowSeed) + 0.22 * Math.sin(v * 5 + rowSeed * 1.7)
+      const size = 0.55 + 0.4 * hash1(rowSeed + k * 11.7) + 0.5 * swell * swell
+      const y = foot + (hash1(rowSeed + k * 3.1) - 0.5) * r * 0.5
+      const near = Math.exp(-Math.pow((x - o.sunX) / (o.w * 0.42), 2))
+      if (!dim || !sun) {
+        drawPuffCloud(ctx, x, y, width * size, near > 0.4 ? sunLit : dimLit, shade, o.alpha)
+        continue
       }
-      // Shadowed base first, then the lit sheep-back lobes.
-      drawPuffSprite(ctx, shSprite, x, y + jy + r * 0.35 * js, r * 1.05 * js, o.alpha * 0.5)
-      drawPuffSprite(ctx, topSprite, x - r * 0.5 * js, y + jy + r * 0.12, r * 0.6 * js, o.alpha * 0.85)
-      drawPuffSprite(ctx, topSprite, x + r * 0.45 * js, y + jy + r * 0.15, r * 0.55 * js, o.alpha * 0.8)
-      drawPuffSprite(ctx, topSprite, x, y + jy, r * 0.72 * js, o.alpha * 0.95)
+      const index = Math.floor(hash1(rowSeed + k * 5.3) * dim.frames.length)
+      const mirror = hash1(rowSeed + k * 9.1) > 0.5
+      ctx.globalAlpha = o.alpha
+      drawCloud(ctx, dim, index, x, y, width * size, mirror)
+      if (near > 0.03) {
+        ctx.globalAlpha = o.alpha * near
+        drawCloud(ctx, sun, index, x, y, width * size, mirror)
+      }
     }
   }
   ctx.restore()
+
+  // The text and the head-up display stand over the sea: a soft shadow comes and
+  // goes with each of them, so white and green keep their contrast.
+  const { text, hud } = o.behind
+  // Below 720 px the text is centred, as on an upright screen (ChapterCards.module.css).
+  if (o.w >= o.h && o.w >= 720) {
+    ctx.save()
+    const under = (1 - smoothstep(0.6, 0.68, o.horizonY / o.h)) * o.alpha
+    drawPuff(ctx, o.w * 0.82, o.h * 0.65, o.h * 0.22, SEA_SHADOW, under * text * 0.56, 2)
+    drawPuff(ctx, o.w * 0.5, o.h * 0.6, o.h * 0.2, SEA_SHADOW, under * hud * 0.46, 2.3)
+    ctx.restore()
+  } else {
+    fillVerticalGradient(
+      ctx, 0, o.horizonY - seaH * 0.1, o.w, o.h - o.horizonY + seaH * 0.1,
+      [
+        [0, rgba(SEA_SHADOW, 0)],
+        [0.22, rgba(SEA_SHADOW, 0.5)],
+        [0.75, rgba(SEA_SHADOW, 0.5)],
+        [1, rgba(SEA_SHADOW, 0.2)],
+      ],
+      o.alpha * text,
+    )
+  }
 }
 
 // ---------------------------------------------------------------------------
-// The overhead deck — the layer the climb punches through, seen from below.
-// A cloud CEILING is a cloud sea upside-down: same sheep-backed rows, same
-// perspective (nearest lobes at the top of the frame, dissolving toward the
-// ceiling horizon), painted through a vertical flip — so the deck carries
-// the exact quality of the sea, in a darker, denser key.
+// The overhead deck — the layer the climb punches through, seen from below:
+// one seamless patch of overcast laid on a flat ceiling in true perspective,
+// with a line of far clouds under its edge and torn shreds hanging from it.
 // ---------------------------------------------------------------------------
 
 export type CloudDeckOptions = {
@@ -210,7 +329,7 @@ export type CloudDeckOptions = {
   /** Where the deck's far edge (its "ceiling horizon") sits on screen; the
    *  ceiling fills everything above it. */
   edgeY: number
-  /** Underside palette: lit = the lightest lobe faces, shade = the mass,
+  /** Underside palette: lit = the thin, light places, shade = the mass,
    *  haze = the distance tone at the ceiling horizon. */
   lit: string
   shade: string
@@ -219,72 +338,94 @@ export type CloudDeckOptions = {
   /** Scroll — streams the ceiling past overhead (forward motion). */
   t: number
   time: number
-  sunX: number
   seed?: number
 }
 
+/** The ceiling's height above the eye, in widths of the patch. */
+const CEILING = 0.3
+/** How far away, in the same widths, the ceiling lies `q` screen heights over its
+ *  horizon. A flat ceiling is `CEILING / q`; this one is squeezed less in the
+ *  distance, where true foreshortening would comb the clouds into stripes. */
+const reach = (q: number) => 1.15 * Math.log(1 + 0.4 / q)
+
 export function drawCloudDeck(ctx: CanvasRenderingContext2D, o: CloudDeckOptions): void {
   if (o.alpha <= 0.004 || o.edgeY < -o.h * 0.05) return
-  // Flip: sea-space bottom (nearest, biggest) maps to the top of the screen.
-  // Sea horizon at 55% of the flipped viewport → ceiling horizon at edgeY.
-  const H = o.edgeY / 0.45
-  if (H <= 4) return
-  // Dense body first — but a deep BLUE mass, not a black wall; the clouds
-  // themselves (below + the extra scattered lobes) carry the darkness.
-  fillVerticalGradient(
-    ctx, 0, 0, o.w, o.edgeY,
-    [
-      [0, rgba('#2a3046', 0.92)],
-      [0.7, rgba('#2a3046', 0.7)],
-      [1, rgba('#2a3046', 0)],
-    ],
-    o.alpha,
-  )
-  // Extra grey lobes scattered through the body — more CLOUD, less wall.
-  ctx.save()
-  const seedX = (o.seed ?? 9) + 400
-  for (let i = 0; i < 12; i++) {
-    const hx = hash1(seedX + i * 7.1)
-    const hy = hash1(seedX + i * 11.3)
-    const hs = hash1(seedX + i * 3.7)
-    const px = (((hx - o.t * 0.5 * (0.4 + hs * 0.6)) % 1.1) + 1.1) % 1.1 * o.w * 1.05 - o.w * 0.025
-    const py = hy * o.edgeY * 0.75
-    const r = o.h * (0.05 + hs * 0.07)
-    const tone = mixHex('#5e5e6e', '#8a8a98', hash1(seedX + i * 5.9))
-    drawPuff(ctx, px, py + r * 0.3, r, '#26262f', o.alpha * 0.5, 2.2)
-    drawPuff(ctx, px, py, r * 0.8, tone, o.alpha * 0.55, 2)
-  }
-  ctx.restore()
-  ctx.save()
-  ctx.translate(0, o.edgeY)
-  ctx.scale(1, -1)
-  ctx.translate(0, -(H * 0.55))
-  drawCloudSea(ctx, {
-    w: o.w,
-    h: H,
-    horizonY: H * 0.55,
-    lit: o.lit,
-    shade: o.shade,
-    haze: o.haze,
-    alpha: o.alpha,
-    t: o.t,
-    time: o.time,
-    sunX: o.sunX,
-    seed: o.seed ?? 9,
-    drift: 0.75,
-    refH: o.h, // the screen height — constant while the deck looms closer
-  })
-  ctx.restore()
-  // Solid mass above the nearest lobes so the ceiling never shows a gap.
-  const capH = Math.max(o.edgeY - H * 0.38, 0)
-  if (capH > 0) {
+  const { w, h, edgeY } = o
+  const seed = o.seed ?? 9
+  const shift = o.t * 0.83 + o.time * 0.0012
+
+  if (edgeY > 1) {
+    const soft = beginSoftLayer('cloud-ceiling', w, h)
+    const g = soft ?? ctx
+    g.save()
+    if (!soft) g.globalAlpha = o.alpha
+    g.fillStyle = mixHex(o.shade, o.haze, 0.5)
+    g.fillRect(0, 0, w, edgeY)
+    const art = cloudSheet('ceiling', 'ceiling', o.lit, mixHex(o.shade, o.haze, 0.55))
+    if (art) {
+      const [, , tw, th] = art.frames[0]
+      // Even pixels are whole ones in the half-size layer: no seam between two
+      // strips. Sideways each patch reaches 2 px under its neighbour.
+      let y = Math.floor((edgeY - h * 0.03) / 2) * 2
+      while (y > 0) {
+        const q = (edgeY - y) / h
+        // Thin strips: each is one width, so tall ones would show as steps.
+        const dy = Math.min(y, Math.max(2, Math.round((q * h * 0.012) / 2) * 2))
+        const qTop = q + dy / h
+        const across = ((q + qTop) / 2) * (h / CEILING)
+        // How far the strip lies: the patch repeats into the distance.
+        const far = reach(q) * tw
+        const deep = Math.min(th, Math.max(0.5, far - reach(qTop) * tw))
+        const sy = Math.min(wrap(far - deep, th), th - deep)
+        for (let x = w / 2 - wrap(shift + 0.37, 1) * across - Math.ceil(w / 2 / across) * across; x < w; x += across) {
+          if (x + across <= 0) continue
+          g.drawImage(art.canvas, 0, sy, tw, deep, x, y - dy, across + 2, dy)
+        }
+        y -= dy
+      }
+    }
+    // Distance swallows the far ceiling; straight overhead the mass is thickest.
     fillVerticalGradient(
-      ctx, 0, 0, o.w, capH,
+      g, 0, 0, w, edgeY,
       [
-        [0, rgba(o.shade, 1)],
-        [1, rgba(o.shade, 0)],
+        [0, rgba(o.shade, 0.5)],
+        [0.45, rgba(o.shade, 0)],
+        [0.5, rgba(o.haze, 0)],
+        [0.86, rgba(o.haze, 0.92)],
+        [1, rgba(o.haze, 1)],
       ],
-      o.alpha,
+      soft ? 1 : o.alpha,
     )
+    if (soft) {
+      // The far edge melts into the sky.
+      g.globalCompositeOperation = 'destination-out'
+      fillVerticalGradient(g, 0, edgeY - h * 0.09, w, h * 0.1, [[0, 'rgba(0,0,0,0)'], [1, 'rgba(0,0,0,1)']], 1)
+    }
+    g.restore()
+    if (soft) commitSoftLayer('cloud-ceiling', ctx, o.alpha)
   }
+
+  // The far line of clouds under the edge, then shreds hanging closer.
+  const line: Cloud[] = []
+  const count = Math.ceil(w / (h * 0.13)) + 4
+  for (let i = 0; i < count; i++) {
+    const width = h * (0.24 + hash1(seed + 500 + i * 3.7) * 0.2)
+    const u = wrap(i / count + (hash1(seed + 510 + i * 7.1) - 0.5) * (0.8 / count) - o.t * 0.3, 1)
+    line.push({
+      x: u * (w + h) - h * 0.5, foot: edgeY + h * (0.018 + hash1(seed + 520 + i * 11.3) * 0.03),
+      width, index: i, mirror: hash1(seed + 530 + i) > 0.5, alpha: o.alpha * 0.92,
+    })
+  }
+  drawClouds(ctx, 'deck-line', 'fair', mixHex(o.haze, o.lit, 0.35), mixHex(o.shade, o.haze, 0.45), line)
+  const shreds: Cloud[] = []
+  for (let i = 0; i < 9; i++) {
+    const hs = hash1(seed + 540 + i * 3.7)
+    const width = h * (0.4 + hs * 0.5)
+    const u = wrap(hash1(seed + 550 + i * 7.1) - o.t * 0.5 * (0.5 + hs * 0.8), 1)
+    shreds.push({
+      x: u * (w + width * 2) - width, foot: edgeY * (0.94 - hs * 0.55 - hash1(seed + 560 + i) * 0.12),
+      width, index: i, mirror: i % 3 === 0, alpha: o.alpha * 0.6,
+    })
+  }
+  drawClouds(ctx, 'deck-shreds', 'scrap', o.lit, mixHex(o.shade, o.haze, 0.35), shreds)
 }

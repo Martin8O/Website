@@ -23,7 +23,6 @@ import {
   commitSoftLayer,
   drawGlow,
   fillVerticalGradient,
-  hash1,
   lerp,
   mixHex,
   rgba,
@@ -46,7 +45,7 @@ import {
 import { aboveT } from '../../../three/climbMath'
 import { heroLive } from '../../../three/owned3d'
 import { drawAircraft, drawTrail } from './aircraft'
-import { drawCloudSea, drawPuff } from './clouds'
+import { behindCruiseText, behindHud, drawCloudSea, drawFarTowers } from './clouds'
 import { bvrPicture, drawCockpitHudSoft } from './hud'
 import { helixPoint, sunArc } from './skyMath'
 
@@ -116,29 +115,19 @@ export const renderCruise: Renderer = (ctx, alpha, t, time, cfg) => {
   // across every flying scene.
   const sink = cloudSink(t)
   const horizonY = h * (0.56 + 0.2 * sink)
+  // The climb re-times its above-deck story while its 3D heroes fly it.
+  const climbMap = heroLive('climb') ? aboveT : (x: number) => x
+  // The climb's far towers continue on the same clock and ride the sinking
+  // horizon.
+  drawFarTowers(ctx, w, h, horizonY, 1 + (cfg.tRaw ?? t), alpha)
   drawCloudSea(ctx, {
     w, h, horizonY,
     lit: '#ffffff',
-    shade: mixHex('#8ea9c9', '#9aa3b2', gold),
+    shade: '#8ea9c9',
     haze: '#e4edf6',
     alpha, t: 1 + (cfg.tRaw ?? t), time, sunX, seed: 4, drift: 0.8,
+    behind: { text: behindCruiseText(2.5 + (cfg.tRaw ?? t)), hud: behindHud(1 + (cfg.tRaw ?? t), climbMap) },
   })
-  // The climb's three far cumulus TOWERS above the sea line continue here
-  // pixel-identically (same hashes; the drift clock `1 + tRaw` IS the
-  // climb's own t at the hand-over) and ride the sinking horizon — the
-  // 19 % cut removes NOTHING from the environment (Martin's catch).
-  {
-    const tc = 1 + (cfg.tRaw ?? t)
-    ctx.save()
-    for (let i = 0; i < 3; i++) {
-      const tx = ((((0.14 + hash1(140 + i * 31) * 0.7 - tc * 0.3) % 1) + 1) % 1) * w
-      const tr = h * (0.03 + hash1(150 + i * 17) * 0.025)
-      drawPuff(ctx, tx, horizonY - tr * 0.5, tr, '#e9f2fb', alpha * 0.5)
-      drawPuff(ctx, tx + tr * 0.7, horizonY - tr * 0.15, tr * 0.7, '#dfeaf7', alpha * 0.45)
-    }
-    ctx.restore()
-  }
-
   // --- COMAO entry gate (seg-3): ONE constant speed from the first
   // off-screen metre, with a SHORT braking arc over the window's last
   // fifth so the package SETTLES onto its marks — a hard linear stop left
@@ -185,7 +174,7 @@ export const renderCruise: Renderer = (ctx, alpha, t, time, cfg) => {
     // (climbMath.aboveT) — mirror the same map here or the continuation
     // would jump at the seam.
     const tc = 1 + (cfg.tRaw ?? t)
-    const m = heroLive('climb') ? aboveT : (x: number) => x
+    const m = climbMap
     // Identical formula to the climb's: the ring dissolves AS it grows —
     // ever more transparent with the spread — and is gone well before its
     // maximum reach (never a constant-brightness hoop).

@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { onContactCtaFlash } from './contactFlash'
 import { openWorkPanel } from './workPanelBus'
 import { scrollToProgress } from '../scroll/scrollStore'
 import { CHAPTER_WEIGHTS, THEME_ACCENT, type Chapter, type ChapterAction } from '../data/chapters'
 import { cardOpacity, cardOpacityWindowed, progressFromPos } from '../timeline'
-import { heroLive } from '../three/owned3d'
+import { heroFlips, heroLive, subscribeHeroes } from '../three/owned3d'
 import { registerCamRig } from '../canvas/camRig'
 import type { WorldMode } from '../three/worldMode'
 import { useLang } from '../i18n/useLang'
@@ -145,7 +145,8 @@ function CardActions({ actions, chapters }: { actions: readonly ChapterAction[];
  *
  * A chapter whose HERO is 3D-live may carry its own card window for that
  * state (`cardFull3d` — the climb text rides the 3D scene's fade); the pick
- * re-evaluates on every scroll render, exactly like the canvas hero flip.
+ * re-evaluates on every scroll render AND the moment a hero goes live, so a
+ * reader who stands still while the models arrive keeps the text.
  */
 export function ChapterCards({
   pos,
@@ -156,6 +157,7 @@ export function ChapterCards({
   chapters: Chapter[]
   worldMode?: WorldMode
 }) {
+  useSyncExternalStore(subscribeHeroes, heroFlips, heroFlips)
   // Landscape phones (short viewports): cards taller than the viewport cap to
   // it and scroll natively (ChapterCards.module.css) — keep in lockstep with
   // that media query so the wheel can reach them there (the OfferPanels

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import type { Sky, Theme } from '../data/chapters'
-import { HERO_3D, OWNED_3D, paints2D, paintsHero2D, setHero3DReady } from './owned3d'
+import { HERO_3D, OWNED_3D, paints2D, paintsHero2D, setHero3DReady, subscribeHeroes } from './owned3d'
 
 const ALL_THEMES: Theme[] = ['origin', 'sky', 'calm', 'bitcoin', 'dev', 'offer', 'contact']
 
@@ -44,13 +44,20 @@ describe('paintsHero2D (the hero-level flip, E3b)', () => {
   })
 
   it('keeps the 2D hero until the 3D scene reports READY', () => {
+    let told = 0
+    const unsubscribe = subscribeHeroes(() => told++)
     // chunk still loading / GLB fetch failed → the 2D hero must keep flying
     expect(paintsHero2D('climb', '3d')).toBe(true)
     setHero3DReady('climb', true)
     expect(paintsHero2D('climb', '3d')).toBe(false)
+    // the text layer hears each flip once, never a repeat
+    setHero3DReady('climb', true)
+    expect(told).toBe(1)
     // unmount (reduced-motion flip mid-session) hands the hero straight back
     setHero3DReady('climb', false)
     expect(paintsHero2D('climb', '3d')).toBe(true)
+    expect(told).toBe(2)
+    unsubscribe()
   })
 
   it('never touches 2d mode, non-flipped moods, or non-sky themes', () => {

@@ -9,7 +9,7 @@
  *  1. BELOW — a bright morning; the graduation ladder — ultralight → Z-142 →
  *     L-39C — each step-up ringed by a golden unlock pulse (facts §6/6b; the
  *     L-159 unlocks later, in the cruise era, where it belongs).
- *  2. THE PUNCH — into the dense dark ceiling: pure white, all detail gone.
+ *  2. THE PUNCH — into the pale overcast ceiling: pure white, all detail gone.
  *  3. THE CUT — straight out of the white into the vast sunlit cumulus sea
  *     (no dissolve on the way out — the way a real punch-out feels).
  */
@@ -29,7 +29,11 @@ import {
   smoothstep,
 } from '../../toolkit'
 import { drawAircraft, drawTrail } from './aircraft'
-import { drawCloudDeck, drawCloudSea, drawPuff } from './clouds'
+import { mixSteps } from './cloudArt'
+import {
+  behindCruiseText, behindHud, drawCloudDeck, drawCloudSea, drawClouds, drawFarTowers, drawPuff, toL159At, warmCloudSea,
+  type Cloud,
+} from './clouds'
 import { bvrPicture, drawCockpitHudSoft } from './hud'
 import { GRADUATION, cloudPunch, graduationAt, heroClimbPunch, sunArc } from './skyMath'
 import {
@@ -56,6 +60,9 @@ const HERO_POSE = createClimbPose()
 const RING_POSE = createClimbPose()
 // Drift origin = Ulla's first snap (the parked fade-in frame drifts nothing).
 const HERO_P0 = CLIMB_SEQ.aircraft[0].snaps[0].p
+
+/** The sea's colours, the same as the cruise's: the cut must not show. */
+const SEA = { lit: '#ffffff', shade: '#8ea9c9', haze: '#e4edf6' }
 
 export const renderClimb: Renderer = (ctx, alpha, t, time, cfg) => {
   const { w, h } = cfg
@@ -139,23 +146,25 @@ export const renderClimb: Renderer = (ctx, alpha, t, time, cfg) => {
     }
 
     // Cloud scraps streaming DOWN and BACK past us — climb + forward speed.
-    // Flat, torn fractus shapes (three squashed lobes), not balls.
-    ctx.save()
+    // Mostly flat, torn shreds, and a few small cumulus among them.
+    const shreds: Cloud[] = []
+    const heaps: Cloud[] = []
     for (let i = 0; i < 13; i++) {
       const hx = hash1(60 + i * 13.7)
       const hs = hash1(80 + i * 7.3)
       const drop = hash1(70 + i * 9.1) + driftY + time * 0.004
       const py = (drop % 1.3) * h * 1.15 - h * 0.06
-      const px = ((((hx - driftX * (0.6 + hs)) % 1.15) + 1.15) % 1.15) * w * 1.1 - w * 0.05
-      const r = h * (0.03 + hs * 0.045)
-      const shade = mixHex('#8fa3c4', '#5d6d8c', dim)
-      const lit = mixHex('#e6eefa', '#9aa8c2', dim)
-      drawPuff(ctx, px, py + r * 0.35, r * 0.95, shade, a * 0.3, 2.6)
-      drawPuff(ctx, px - r * 1.3, py + r * 0.15, r * 0.6, lit, a * 0.4, 1.8)
-      drawPuff(ctx, px + r * 1.2, py + r * 0.2, r * 0.55, lit, a * 0.38, 1.9)
-      drawPuff(ctx, px, py, r * 0.7, lit, a * 0.5, 2.2)
+      const width = h * (0.03 + hs * 0.045) * (i % 3 === 0 ? 5.2 : 6.4)
+      const u = (((hx - driftX * (0.6 + hs)) % 1.15) + 1.15) % 1.15
+      ;(i % 3 === 0 ? heaps : shreds).push({
+        x: (u / 1.15) * (w * 1.2 + width) - w * 0.1 - width * 0.5, foot: py + width * 0.12, width,
+        index: i % 3 === 0 ? heaps.length : shreds.length, mirror: hash1(90 + i) > 0.5, alpha: a * 0.88,
+      })
     }
-    ctx.restore()
+    const scrapLit = mixSteps('#eef3fb', '#9aa8c2', dim)
+    const scrapShade = mixSteps('#8c9dbd', '#56657f', dim)
+    drawClouds(ctx, 'climb-shreds', 'scrap', scrapLit, scrapShade, shreds)
+    drawClouds(ctx, 'climb-heaps', 'fair', scrapLit, scrapShade, heaps)
 
     // --- The type-unlock rings + name flashes (hero-3D mode) ----------------
     // Martin: the transitions wear the 2D golden-ring language, not a 3D
@@ -260,7 +269,7 @@ export const renderClimb: Renderer = (ctx, alpha, t, time, cfg) => {
       ctx.restore()
     }
 
-    // The ceiling overhead — a dark, dense cumulus sea upside-down, looming
+    // The ceiling overhead — a pale overcast, looming
     // lower as we climb at it (and streaming with the scroll like the rest
     // of the world). In hero-flip mode it appears and SAGS only while the
     // L-39 is actually CLIMBING (Martin — its amplified zoom starts at
@@ -268,18 +277,18 @@ export const renderClimb: Renderer = (ctx, alpha, t, time, cfg) => {
     // the white-out rise completes (0.63–0.703).
     const deckIn = cfg.hero3d ? smoothstep(0.605, 0.7, t) : smoothstep(0.16, 0.5, t)
     if (deckIn > 0.001) {
-      // Greys over deep blue — a heavy, overcast ceiling (never green: the
-      // palette keeps r=g with blue a full step above, quantization-proof).
+      // A pale grey overcast: light comes through it, and it leads into the white.
       drawCloudDeck(ctx, {
         w, h, edgeY: lerp(-h * 0.04, h * 0.62, deckIn),
-        lit: '#767684', shade: '#1e1e2c', haze: '#424250',
+        lit: '#bcc5d4', shade: '#6b7489', haze: '#929db1',
         alpha: a * (cfg.hero3d ? smoothstep(0.605, 0.65, t) : smoothstep(0.16, 0.28, t)),
-        t, time, sunX: w * 0.18, seed: 9,
+        t, time, seed: 9,
       })
     }
   }
 
   // ==== ABOVE THE DECK — the cumulus sea ====================================
+  if (sealed) warmCloudSea(ctx, h, SEA)
   if (above > 0.004 && !sealed) {
     const a = alpha * above
 
@@ -322,19 +331,15 @@ export const renderClimb: Renderer = (ctx, alpha, t, time, cfg) => {
     // palette, seed AND drift phase all match the cruise exactly: during the
     // cross-fade both scenes paint the very same sea (no doubling).
     const horizonY = h * 0.56
+    const m = cfg.hero3d ? aboveT : (x: number) => x
+    // The L-39 becomes the L-159; the head-up display comes on with it.
+    const toL159 = toL159At(t, m)
+    drawFarTowers(ctx, w, h, horizonY, cfg.tRaw ?? t, a)
     drawCloudSea(ctx, {
-      w, h, horizonY, lit: '#ffffff', shade: '#8ea9c9', haze: '#e4edf6',
+      w, h, horizonY, ...SEA,
       alpha: a, t: cfg.tRaw ?? t, time, sunX, seed: 4, drift: 0.8,
+      behind: { text: behindCruiseText(1.5 + (cfg.tRaw ?? t)), hud: behindHud(cfg.tRaw ?? t, m) },
     })
-    // A few far towers standing above the sea line — scale for the vastness.
-    ctx.save()
-    for (let i = 0; i < 3; i++) {
-      const tx = ((((0.14 + hash1(140 + i * 31) * 0.7 - t * 0.3) % 1) + 1) % 1) * w
-      const tr = h * (0.03 + hash1(150 + i * 17) * 0.025)
-      drawPuff(ctx, tx, horizonY - tr * 0.5, tr, '#e9f2fb', a * 0.5)
-      drawPuff(ctx, tx + tr * 0.7, horizonY - tr * 0.15, tr * 0.7, '#dfeaf7', a * 0.45)
-    }
-    ctx.restore()
 
     // The hero's above-deck story — THE WOW BEAT (Martin: restored): the jet
     // punches out of the white over the sunlit sea, levels off, and the
@@ -344,7 +349,6 @@ export const renderClimb: Renderer = (ctx, alpha, t, time, cfg) => {
     // inside the white-out, so this silhouette hand-over hides entirely
     // under it, exactly like the below→above world swap always has.
     {
-      const m = cfg.hero3d ? aboveT : (x: number) => x
       // The L-39 punching out LEFT — near where it climbed — then riding
       // forward to the exact spot + attitude the cruise solo holds, BEFORE the
       // cross-fade starts (so the two scenes overlap pixel-close, no ghost).
@@ -368,7 +372,6 @@ export const renderClimb: Renderer = (ctx, alpha, t, time, cfg) => {
       // pulse the earlier rungs got. From here on he flies the modern jet —
       // level, all the way through the cruise hand-over (Martin: switch early,
       // give the L-159 a long straight run before the one-circle fight).
-      const toL159 = smoothstep(m(0.8), m(0.88), t)
       if (toL159 < 1) {
         drawAircraft(ctx, 'l39', {
           x: px, y: py, size: unit * 0.13, tilt, color: '#22314e', glint: '#dcecff', alpha: a * (1 - toL159), time,
@@ -430,10 +433,8 @@ export const renderClimb: Renderer = (ctx, alpha, t, time, cfg) => {
         })
       }
 
-      // The burst: only the LATE phase — a ring of TORN CLOUD already flying
-      // apart. Each shred is a small cluster of overlapping, flattened,
-      // shaded puffs (lit white over a cooler grey base), not one round
-      // ball — single circles read as white bubbles, Martin's catch.
+      // The burst: only the LATE phase — a ring of soft vapour already flying
+      // apart.
       const burst = smoothstep(m(0.6), m(0.62), t) * (1 - smoothstep(m(0.66), m(0.74), t))
       if (burst > 0.01) {
         const exitX = w * 0.3
@@ -442,26 +443,13 @@ export const renderClimb: Renderer = (ctx, alpha, t, time, cfg) => {
         ctx.save()
         for (let i = 0; i < 10; i++) {
           const ang = (i / 10) * Math.PI * 2 + hash1(i + 260) * 0.6
-          const rr = rad * (0.8 + hash1(i + 270) * 0.5)
-          const px = exitX + Math.cos(ang) * rr
-          const py = exitY + Math.sin(ang) * rr * 0.7
-          const base = unit * (0.02 + hash1(i + 281) * 0.014)
-          // Cool under-shadow first, then the lit lobes over it.
-          drawPuff(ctx, px + base * 0.3, py + base * 0.5, base * 1.15, '#c9d6e4', a * burst * 0.3, 1.7)
-          for (let k = 0; k < 3; k++) {
-            const hx = hash1(i * 7 + k * 13 + 300) - 0.5
-            const hy = hash1(i * 11 + k * 17 + 320) - 0.5
-            const kr = base * (0.5 + hash1(i * 5 + k * 3 + 340) * 0.65)
-            drawPuff(
-              ctx,
-              px + hx * base * 2.1,
-              py + hy * base * 0.9,
-              kr,
-              '#ffffff',
-              a * burst * (0.3 + hash1(i * 3 + k + 360) * 0.18),
-              1.6,
-            )
-          }
+          const rr = rad * (0.9 + hash1(i + 270) * 0.6)
+          const x = exitX + Math.cos(ang) * rr
+          const y = exitY + Math.sin(ang) * rr * 0.7
+          const r = unit * (0.014 + hash1(i + 281) * 0.016)
+          const shred = a * burst * (0.14 + hash1(i + 291) * 0.2)
+          drawPuff(ctx, x, y, r, '#ffffff', shred, 3.4)
+          drawPuff(ctx, x + r * (hash1(i + 300) - 0.5) * 4, y - r * 0.5, r * 0.7, '#ffffff', shred, 2.2)
         }
         ctx.restore()
       }

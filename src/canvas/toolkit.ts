@@ -45,7 +45,7 @@ const rgbCache = new Map<string, Rgb>()
 /** Parse `#rgb` / `#rrggbb` — or an `rgb(r,g,b)` string, so colours composed
  *  by `mixHex` can be mixed/alpha'd again. Scenes feed scroll-driven colour
  *  strings through here every frame, so the memo cache is capped. */
-function hexToRgb(hex: string): Rgb {
+export function hexToRgb(hex: string): Rgb {
   const cached = rgbCache.get(hex)
   if (cached) return cached
   let rgb: Rgb
@@ -203,11 +203,11 @@ export function beginSoftLayer(
   return s.g
 }
 
-export function commitSoftLayer(id: string, ctx: CanvasRenderingContext2D): void {
+export function commitSoftLayer(id: string, ctx: CanvasRenderingContext2D, alpha = 1): void {
   const s = softLayers.get(id)
   if (!s) return
   ctx.save()
-  ctx.globalAlpha = 1
+  ctx.globalAlpha = alpha
   ctx.globalCompositeOperation = 'source-over'
   ctx.drawImage(s.c, 0, 0, s.c.width / s.scale, s.c.height / s.scale)
   ctx.restore()

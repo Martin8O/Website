@@ -44,7 +44,7 @@ import {
   smoothstep,
 } from '../../toolkit'
 import { drawAircraft, drawL159Pose, drawRibbon, type CraftKind } from './aircraft'
-import { drawPuff } from './clouds'
+import { drawClouds, type Cloud } from './clouds'
 import { SILHOUETTES } from './silhouettes'
 import { lowSun, opposingDisplay, sunArc } from './skyMath'
 
@@ -240,18 +240,17 @@ export const renderAirshow: Renderer = (ctx, alpha, t, time, cfg) => {
   ctx.restore()
 
   // Fair-weather cumulus, drifting right→left with the breeze.
-  ctx.save()
+  const cumulus: Cloud[] = []
   for (let i = 0; i < 5; i++) {
-    const hx = hash1(700 + i * 17)
-    const px = ((((hx - time * 0.0022 - t * 0.02) % 1.15) + 1.15) % 1.15) * w * 1.1 - w * 0.05
-    const py = h * (0.14 + hash1(710 + i * 9) * 0.22)
-    const r = h * (0.03 + hash1(720 + i * 5) * 0.03)
-    drawPuff(ctx, px, py + r * 0.3, r * 1.1, '#b9d4ea', alpha * 0.4)
-    drawPuff(ctx, px - r * 0.6, py + r * 0.1, r * 0.7, '#ffffff', alpha * 0.8)
-    drawPuff(ctx, px + r * 0.5, py + r * 0.15, r * 0.65, '#ffffff', alpha * 0.75)
-    drawPuff(ctx, px, py, r * 0.85, '#ffffff', alpha * 0.9)
+    const width = h * (0.03 + hash1(720 + i * 5) * 0.03) * 5.2
+    const u = ((((i * 0.23 + hash1(700 + i * 17) * 0.12) - time * 0.0022 - t * 0.02) % 1.15) + 1.15) % 1.15
+    cumulus.push({
+      x: (u / 1.15) * (w * 1.1 + width) - w * 0.05 - width * 0.5,
+      foot: h * (0.14 + hash1(710 + i * 9) * 0.22) + width * 0.16,
+      width, index: i, mirror: i % 2 === 1, alpha: alpha * 0.96,
+    })
   }
-  ctx.restore()
+  drawClouds(ctx, 'airshow', 'fair', '#ffffff', '#9dbbdc', cumulus)
 
   // --- The venue: a major fighter base seen from the crowd line --------------
   const horizonY = h * 0.72
