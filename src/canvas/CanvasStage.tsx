@@ -396,6 +396,8 @@ export function CanvasStage({
 
     resize()
     window.addEventListener('resize', resize)
+    // A restored canvas comes back empty and without its density scale.
+    canvas.addEventListener('contextrestored', resize)
     window.addEventListener('pointermove', onPointerMove, { passive: true })
     window.addEventListener('pointerup', onPointerUp, { passive: true })
     window.addEventListener('pointercancel', onPointerGone, { passive: true })
@@ -433,6 +435,7 @@ export function CanvasStage({
       if (import.meta.env.DEV) delete hookHost.__paintFrame
       setCamRigOffset(0, 0)
       window.removeEventListener('resize', resize)
+      canvas.removeEventListener('contextrestored', resize)
       window.removeEventListener('pointermove', onPointerMove)
       window.removeEventListener('pointerup', onPointerUp)
       window.removeEventListener('pointercancel', onPointerGone)

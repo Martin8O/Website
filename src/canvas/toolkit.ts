@@ -323,6 +323,18 @@ export type RidgeOptions = {
 export function drawRidge(ctx: CanvasRenderingContext2D, o: RidgeOptions): void {
   const alpha = o.alpha ?? 1
   if (alpha <= 0) return
+  ctx.save()
+  ctx.globalAlpha = alpha
+  ctx.fillStyle = o.color
+  ctx.beginPath()
+  traceRidge(ctx, o)
+  ctx.fill()
+  ctx.restore()
+}
+
+/** Adds a ridge's outline to the current path (`color` and `alpha` unused):
+ *  several opaque ridges of one colour fill as one shape. */
+export function traceRidge(ctx: CanvasRenderingContext2D, o: Omit<RidgeOptions, 'color' | 'alpha'>): void {
   const p1 = hash1(o.seed) * TAU
   const p2 = hash1(o.seed + 1) * TAU
   const p3 = hash1(o.seed + 2) * TAU
@@ -332,15 +344,14 @@ export function drawRidge(ctx: CanvasRenderingContext2D, o: RidgeOptions): void 
   const f2 = scrolled ? 2 : 2.3
   const f3 = scrolled ? 5 : 4.7
   const off = scrolled ? ((((o.scrollX ?? 0) % o.w) + o.w) % o.w) : 0
-  ctx.save()
-  ctx.globalAlpha = alpha
-  ctx.fillStyle = o.color
-  ctx.beginPath()
-  ctx.moveTo(-off, o.bottom)
   const steps = 72
-  // With scroll, draw two periods and translate left — pure motion.
-  const periods = scrolled ? 2 : 1
-  for (let i = 0; i <= steps * periods; i++) {
+  // With scroll, the profile is translated left — pure motion. Only the
+  // vertices around the frame are traced: the cost of a fill grows with the
+  // shape, on screen or off it.
+  const first = Math.floor((off / o.w) * steps)
+  const last = first + steps + (scrolled ? 1 : 0)
+  ctx.moveTo((first / steps) * o.w - off, o.bottom)
+  for (let i = first; i <= last; i++) {
     const x = (i / steps) * o.w - off
     const u = (i / steps) * TAU
     const yv =
@@ -351,10 +362,8 @@ export function drawRidge(ctx: CanvasRenderingContext2D, o: RidgeOptions): void 
           0.15 * Math.sin(u * f3 + p3))
     ctx.lineTo(x, yv)
   }
-  ctx.lineTo(o.w * periods - off, o.bottom)
+  ctx.lineTo((last / steps) * o.w - off, o.bottom)
   ctx.closePath()
-  ctx.fill()
-  ctx.restore()
 }
 
 // ---------------------------------------------------------------------------

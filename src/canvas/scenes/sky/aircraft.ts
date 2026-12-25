@@ -21,6 +21,7 @@
  * `drawAircraft` owns the transform. Trails/ribbons live here too.
  */
 
+import { forgetBakes, keptCanvas } from '../../baked'
 import { TAU, rgba } from '../../toolkit'
 import { L159_POSE_AZS, L159_POSE_GRID, L159_REAR_GEAR } from './l159poses'
 import { L159P_GLASS, L159P_SEATS, L159_ROLL, SILHOUETTES, type SilhouetteKey, type SilhouetteRings } from './silhouettes'
@@ -339,7 +340,8 @@ export function drawAircraft(ctx: CanvasRenderingContext2D, kind: CraftKind, o: 
   if (o.alpha <= 0.004 || o.size <= 1.5) return
   const time = o.time ?? 0
   if (o.alpha < 0.99 && LAYERED.has(kind)) {
-    if (!scratch) scratch = document.createElement('canvas')
+    // A bake may hold a craft that went through the scratch while it was lost.
+    if (!scratch) scratch = keptCanvas(forgetBakes)?.canvas ?? document.createElement('canvas')
     const cw = ctx.canvas.width
     const ch = ctx.canvas.height
     if (scratch.width !== cw || scratch.height !== ch) {
@@ -379,6 +381,54 @@ export function drawAircraft(ctx: CanvasRenderingContext2D, kind: CraftKind, o: 
   craftTransform(ctx, o)
   ctx.globalAlpha = o.alpha
   paintCraft(ctx, kind, o, time)
+  ctx.restore()
+}
+
+/** How finely a parked stamp is painted relative to the screen: laid down at
+ *  half size it stays crisp at any sub-pixel position of the pan. */
+const STAMP_OVERSAMPLE = 2
+/** Enough for every parked kind on screen in both mirrorings. */
+const STAMP_MAX = 24
+type Stamp = { canvas: HTMLCanvasElement; ox: number; oy: number }
+const stamps = new Map<string, Stamp>()
+
+/** `drawAircraft` for a craft that only stands there: its picture is painted
+ *  once per kind, size and colour, then stamped wherever the ground carries
+ *  it. A flightline of traced silhouettes is hundreds of points per craft,
+ *  every frame, for a picture that never changes. */
+export function drawParkedAircraft(ctx: CanvasRenderingContext2D, kind: CraftKind, o: AircraftOptions): void {
+  if (o.alpha <= 0.004 || o.size <= 1.5) return
+  const scale = ctx.getTransform().a * STAMP_OVERSAMPLE
+  const key = `${kind}:${o.dir ?? 1}:${o.size}:${o.tilt ?? 0}:${o.gear ?? 0}:${o.color}:${o.glint ?? ''}:${scale}`
+  let stamp = stamps.get(key)
+  if (!stamp) {
+    const kept = keptCanvas(() => stamps.delete(key))
+    if (!kept) {
+      drawAircraft(ctx, kind, o)
+      return
+    }
+    // Rotors, gear and glass reach past the traced body, in every direction.
+    let reach = LAYERED.has(kind) ? 0.9 : 0
+    for (const ring of SILHOUETTES[kind])
+      for (let i = 0; i < ring.length; i += 2) reach = Math.max(reach, Math.hypot(ring[i], ring[i + 1]))
+    const half = Math.ceil(reach * o.size * scale) + 2
+    kept.canvas.width = half * 2
+    kept.canvas.height = half * 2
+    kept.g.setTransform(scale, 0, 0, scale, half, half)
+    kept.g.save()
+    craftTransform(kept.g, { ...o, x: 0, y: 0 })
+    paintCraft(kept.g, kind, o, o.time ?? 0)
+    kept.g.restore()
+    stamp = { canvas: kept.canvas, ox: half / scale, oy: half / scale }
+    if (stamps.size >= STAMP_MAX) {
+      for (const old of stamps.values()) old.canvas.width = 0 // frees it at once
+      stamps.clear()
+    }
+    stamps.set(key, stamp)
+  }
+  ctx.save()
+  ctx.globalAlpha = o.alpha
+  ctx.drawImage(stamp.canvas, o.x - stamp.ox, o.y - stamp.oy, stamp.ox * 2, stamp.oy * 2)
   ctx.restore()
 }
 

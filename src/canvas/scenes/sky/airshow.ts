@@ -27,6 +27,7 @@
  *    marquee tents, raised arms, flags, camera flashes.
  */
 
+import { drawBaked } from '../../baked'
 import type { Renderer } from '../../types'
 import {
   beginSoftLayer,
@@ -249,14 +250,17 @@ export const renderAirshow: Renderer = (ctx, alpha, t, time, cfg) => {
   const horizonY = h * 0.72
   // A soft hill line far behind the base — two hazy ridges so the horizon is
   // more than flat green against blue (bluer = further, greener = nearer).
-  drawRidge(ctx, {
-    w, y: h * 0.703, amp: h * 0.026, seed: 210,
-    color: mixHex('#8fa3b8', HAZE, 0.55), bottom: horizonY + 2, scrollX: 0, alpha,
-  })
-  drawRidge(ctx, {
-    w, y: h * 0.712, amp: h * 0.018, seed: 230,
-    color: mixHex('#7d9378', HAZE, 0.5), bottom: horizonY + 2, scrollX: 0, alpha,
-  })
+  // The venue never moves: its costly shapes (hills, treeline, parked aircraft,
+  // the crowd's bodies) are baked, so each fades on its own.
+  const frameSize = `${w}x${h}`
+  for (const [id, y, amp, seed, color, mix] of [
+    ['airshow-hills-far', h * 0.703, h * 0.026, 210, '#8fa3b8', 0.55],
+    ['airshow-hills-near', h * 0.712, h * 0.018, 230, '#7d9378', 0.5],
+  ] as const) {
+    drawBaked(ctx, id, frameSize, 0, y - amp - 1, w, horizonY + 3 - (y - amp - 1), alpha, (g) =>
+      drawRidge(g, { w, y, amp, seed, color: mixHex(color, HAZE, mix), bottom: horizonY + 2, scrollX: 0 }),
+    )
+  }
   // Distant landmark skylines on the far hills: Čáslav (the tower) on the
   // left, Kutná Hora (St. Barbara's Cathedral) on the right — the two towns
   // that bracket Martin's home airfield. Hazy, so they read as far horizon.
@@ -281,20 +285,18 @@ export const renderAirshow: Renderer = (ctx, alpha, t, time, cfg) => {
     alpha,
   )
   // The treeline on the far side of the base (caslav twr.jpg horizon).
-  ctx.save()
-  ctx.fillStyle = rgba(mixHex('#33502f', HAZE, 0.3), alpha * 0.85)
-  ctx.beginPath()
-  {
+  drawBaked(ctx, 'airshow-trees', frameSize, 0, horizonY - h * 0.006, w, h * 0.014, alpha * 0.85, (g) => {
+    g.fillStyle = mixHex('#33502f', HAZE, 0.3)
+    g.beginPath()
     // Spacing pegged to h so the hedge stays dense at any aspect ratio.
     const tn = Math.max(48, Math.ceil(w / (h * 0.017)))
     for (let i = 0; i < tn; i++) {
       const x = (i / (tn - 1)) * w
       const r = h * (0.005 + hash1(730 + i * 3.7) * 0.005)
-      ctx.arc(x, horizonY + h * 0.006, r, Math.PI, 0)
+      g.arc(x, horizonY + h * 0.006, r, Math.PI, 0)
     }
-  }
-  ctx.fill()
-  ctx.restore()
+    g.fill()
+  })
 
   // --- The building line: shelters, hangars, the Čáslav tower ---------------
   const baseY = h * 0.753
@@ -424,7 +426,7 @@ export const renderAirshow: Renderer = (ctx, alpha, t, time, cfg) => {
   // Back stand: the nose-on line — a MIX of visiting fighters wingtip to
   // wingtip (F-16 / F-18 / F-35 / Rafale, hazier one row deeper), never the
   // same neighbour twice in a row.
-  {
+  drawBaked(ctx, 'airshow-back-row', frameSize, 0, h * 0.769 - unit * 0.05, w, unit * 0.07, condense, (g) => {
     const NOSE_ON: ReadonlyArray<readonly [CraftKind, number]> = [
       ['f16front', 0.036], ['f18front', 0.037], ['f35front', 0.036], ['rafalefront', 0.038],
     ]
@@ -440,16 +442,16 @@ export const renderAirshow: Renderer = (ctx, alpha, t, time, cfg) => {
       if (Math.abs(x - c17x) < unit * 0.058) continue
       const [kind, sz] = NOSE_ON[Math.floor(hash1(452 + cell * 9.1) * 3.999)]
       const size = unit * sz * (0.92 + j * 0.16)
-      drawAircraft(ctx, kind, {
+      drawAircraft(g, kind, {
         x: x + (j - 0.5) * gap * 0.2, y: backY - size * groundReach(kind), size, dir: 1,
-        color: mixHex(METAL, HAZE, 0.3), alpha: condense * (0.68 + j * 0.14), time: 0,
+        color: mixHex(METAL, HAZE, 0.3), alpha: 0.68 + j * 0.14, time: 0,
       })
     }
-    drawAircraft(ctx, 'c17front', {
+    drawAircraft(g, 'c17front', {
       x: c17x, y: backY - unit * 0.085 * groundReach('c17front'), size: unit * 0.085, dir: -1,
-      color: mixHex(METAL, HAZE, 0.26), alpha: condense * 0.78, time: 0,
+      color: mixHex(METAL, HAZE, 0.26), alpha: 0.78, time: 0,
     })
-  }
+  })
   // Front row: an organic static line — the heavy left, the home team, parked
   // fighters, then the rotary corner (Martin: definitely a Chinook).
   const frontY = h * 0.7875
@@ -469,15 +471,17 @@ export const renderAirshow: Renderer = (ctx, alpha, t, time, cfg) => {
     ['apache', 0.873, 0.046, 1, 0],
     ['f35park', 0.952, 0.052, -1, 0],
   ]
-  for (const [kind, xf, sz, dir, gear] of STATIC_LINE) {
-    const size = unit * sz
-    const reach = gear ? JET_GEAR_REACH : groundReach(kind)
-    drawAircraft(ctx, kind, {
-      x: w * xf, y: frontY - size * reach, size, dir, gear,
-      color: parkedCol, glint: gear ? '#dfeefa' : undefined,
-      alpha: condense * (0.84 + hash1(460 + xf * 97) * 0.12), time: 0,
-    })
-  }
+  drawBaked(ctx, 'airshow-front-row', frameSize, 0, frontY - unit * 0.07, w, unit * 0.09, condense, (g) => {
+    for (const [kind, xf, sz, dir, gear] of STATIC_LINE) {
+      const size = unit * sz
+      const reach = gear ? JET_GEAR_REACH : groundReach(kind)
+      drawAircraft(g, kind, {
+        x: w * xf, y: frontY - size * reach, size, dir, gear,
+        color: parkedCol, glint: gear ? '#dfeefa' : undefined,
+        alpha: 0.84 + hash1(460 + xf * 97) * 0.12, time: 0,
+      })
+    }
+  })
   // --- Taxiway (yellow line) + connectors down to the runway -----------------
   ctx.save()
   ctx.globalAlpha = alpha * 0.6
@@ -710,22 +714,25 @@ export const renderAirshow: Renderer = (ctx, alpha, t, time, cfg) => {
   const excite =
     0.4 + 0.6 * Math.max(bump(0.27, 0.09), bump(0.405, 0.08), bump(0.52, 0.07), bump(0.877, 0.09), bump(1.07, 0.12))
   for (const row of rows) {
-    ctx.save()
-    ctx.fillStyle = rgba(row.color, condense)
-    ctx.beginPath()
-    ctx.moveTo(0, h + 2)
-    ctx.lineTo(0, row.y)
     const count = Math.ceil(w / row.step)
-    for (let i = 0; i <= count; i++) {
-      const x = i * row.step
-      const r = row.step * (0.45 + hash1(row.seed + i * 3.1) * 0.42)
-      // Slight height scatter so the skyline reads as people, not a comb.
-      ctx.arc(x, row.y + (hash1(row.seed + i * 8.9) - 0.5) * row.step * 0.5, r, Math.PI, 0)
-    }
-    ctx.lineTo(w, row.y)
-    ctx.lineTo(w, h + 2)
-    ctx.closePath()
-    ctx.fill()
+    const top = row.y - row.step * 1.2 // the tallest head
+    drawBaked(ctx, `airshow-crowd-${row.seed}`, frameSize, 0, top, w, h - top, condense, (g) => {
+      g.fillStyle = row.color
+      g.beginPath()
+      g.moveTo(0, h + 2)
+      g.lineTo(0, row.y)
+      for (let i = 0; i <= count; i++) {
+        const x = i * row.step
+        const r = row.step * (0.45 + hash1(row.seed + i * 3.1) * 0.42)
+        // Slight height scatter so the skyline reads as people, not a comb.
+        g.arc(x, row.y + (hash1(row.seed + i * 8.9) - 0.5) * row.step * 0.5, r, Math.PI, 0)
+      }
+      g.lineTo(w, row.y)
+      g.lineTo(w, h + 2)
+      g.closePath()
+      g.fill()
+    })
+    ctx.save()
     // Raised arms — more of them as the display peaks.
     if (row.arms) {
       ctx.strokeStyle = rgba(row.color, condense * 0.95)
