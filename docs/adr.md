@@ -4,6 +4,21 @@ Short, dated records of *why*. Newest on top. Detail in the linked history/notes
 
 ---
 
+### ADR-107 — Bitcoin mesh in short strokes, empty layers switched off (2026-12-25)
+1. **Mesh and map curves are stroked segment by segment** (`bitcoin.ts`, `strokeSegment` / `strokeCurve`). The cost
+   was the length of the antialiased polylines, not the number of strokes: batching whole lines into one path gained
+   nothing, runs of 4–16 segments sat in between, lone two-point segments were the fastest. Integrated graphics, before
+   and after back to back: 1728×1117 @2 14 → 52 fps, 2560×1440 @2 4 → 33 fps.
+   *Known limit:* without a GPU the scene costs the same as before (about 240 ms a frame).
+2. **City windows are seeded by row and column.** The seed was the live screen position, so the sway of the camera
+   reshuffled them every frame.
+3. **The 3D canvas needs a visible object, not just a 3D chapter.** Between two aircraft beats it is neither drawn nor
+   composited. It is shown again in the same tick as its first fresh draw.
+4. **The cockpit glass is queued and committed once a frame** (`glass.ts`). Same picture → untouched; nothing on it →
+   hidden. Scenes must use `queueGlass`, never draw on it directly. It repaints itself after a lost canvas.
+5. **Neither world is painted under a complete white-out.** The white now reaches full opacity at its peak (98.5 %
+   before, at most 4/255 difference), so the skip has no visible edge.
+
 ### ADR-106 — Recovery from a lost WebGL context, and seven smaller faults (2026-12-22)
 1. **A lost WebGL context restarts the whole 3D layer** (`three/glRecovery.ts`). Restoring in place brought the
    aircraft back at half brightness (157 → 78): the baked environment light is a render target, which nothing refills.
