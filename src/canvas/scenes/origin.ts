@@ -8,9 +8,10 @@
  *  - the Pascal-chess seed written in the sky: a ROOK constellation whose
  *    lines draw themselves in as the school chapter approaches,
  *  - a sun that rises and runs left→right across the run — pure scroll,
+ *  - mountains with drifting mist and a village under them, on the right,
  *  - hill-ridge silhouettes with scroll parallax,
- *  - the land below: a perspective chessboard of dawn-lit fields, flowing
- *    toward the viewer as you scroll — childhood countryside as a chessboard.
+ *  - the land below: an endless chessboard flowing toward the viewer as you
+ *    scroll, and a game played on it move by move.
  *
  * All story motion derives from `localT` (scroll); `time` only twinkles.
  */
@@ -18,7 +19,9 @@
 import type { Renderer } from '../types'
 import {
   TAU,
+  beginSoftLayer,
   clamp01,
+  commitSoftLayer,
   drawGlow,
   drawRidge,
   drawStars,
@@ -30,7 +33,9 @@ import {
   rgba,
   smoothstep,
 } from '../toolkit'
-import { drawContrails, type ContrailPlane } from './sky/contrails'
+import { boardView, drawBoard, drawGame } from './originChess'
+import { drawDawnGlow, drawDawnSheen, drawFarRange, drawMilkyHaze, drawMilkyReflection, drawMilkyStars, drawVillage } from './originLand'
+import { drawContrails, linerAt, type ContrailPlane } from './sky/contrails'
 
 /** Two airliners crossing the dawn (contrails.ts) — kept to the upper sky so
  *  the rook constellation and the rising sun own their own lanes. Distinct
@@ -139,8 +144,12 @@ export const renderOrigin: Renderer = (ctx, alpha, t, time, cfg) => {
   const discUp = smoothstep(0.015, 0.09, elevation) // disc above the horizon
 
   // --- Sky -----------------------------------------------------------------
+  // The gradient, the glow and the Milky Way's haze are detail-free: one
+  // reduced-resolution soft layer, laid down in a single blit.
+  const starAlpha = (1 - daylight) * alpha
+  const bg = beginSoftLayer('origin-sky', w, h) ?? ctx
   fillVerticalGradient(
-    ctx,
+    bg,
     0,
     0,
     w,
@@ -153,11 +162,16 @@ export const renderOrigin: Renderer = (ctx, alpha, t, time, cfg) => {
     ],
     alpha,
   )
+  drawDawnGlow(bg, w, h, lerp(sunX, w * 0.2, 0.5), horizonY, starAlpha)
+  // The Milky Way gives way as soon as the sun shows.
+  const milkyAlpha = starAlpha * (0.9 - 0.62 * discUp)
+  drawMilkyHaze(bg, w, h, time, milkyAlpha)
+  if (bg !== ctx) commitSoftLayer('origin-sky', ctx)
 
   // --- Stars (three depths; nearer layers drift and rise faster) -----------
   // The scene faces the sunrise, so ambient drift RISES diagonally — stars
   // climbing over the eastern horizon (never a flat horizontal slide).
-  const starAlpha = (1 - daylight * 0.9) * alpha
+  drawMilkyStars(ctx, w, h, time, milkyAlpha)
   const starBand = horizonY * 0.97
   drawStars(ctx, {
     w, h: starBand, count: 110, seed: 11, alpha: starAlpha * 0.75, size: 1,
@@ -178,6 +192,16 @@ export const renderOrigin: Renderer = (ctx, alpha, t, time, cfg) => {
   // ground does — pink against the dying night, then plain white threads on
   // the morning blue. A framing detail the sunset landing will answer.
   const linerGate = smoothstep(0.03, 0.1, t)
+  // Before that, in the dark, only the nearer one's lights: a steady white
+  // and a red beacon.
+  if (linerGate < 1) {
+    const [lx, ly] = linerAt(LINERS[0], w, h, time)
+    const a = alpha * (1 - linerGate)
+    const beat = time % 1.6
+    const beacon = time > 0 && beat < 0.32 ? Math.sin((beat / 0.32) * Math.PI) : 0
+    drawGlow(ctx, lx, ly, unit * 0.004, '#f4f7ff', a * 0.9)
+    drawGlow(ctx, lx - unit * 0.004, ly, unit * 0.013, '#ff5a48', a * beacon * 0.9)
+  }
   if (linerGate > 0.01) {
     drawContrails(ctx, w, h, time, alpha * linerGate, {
       head: mixHex('#f4a58e', '#fbfdff', morning),
@@ -373,6 +397,8 @@ export const renderOrigin: Renderer = (ctx, alpha, t, time, cfg) => {
     ctx.restore()
   }
 
+  drawFarRange(ctx, w, h, horizonY, t, time, daylight, morning, alpha)
+
   // --- Hills (two parallax silhouettes behind the fields) ------------------
   drawRidge(ctx, {
     w, y: horizonY - h * 0.012, amp: h * 0.028, seed: 3,
@@ -384,6 +410,8 @@ export const renderOrigin: Renderer = (ctx, alpha, t, time, cfg) => {
     color: mixHex('#070a14', '#241a30', daylight * 0.7),
     bottom: horizonY + h * 0.02, shift: t * 0.22, alpha,
   })
+  // On a narrow screen the church stands clear of the buttons, near the edge.
+  drawVillage(ctx, w * ((w > h ? 0.76 : 0.95) - t * 0.05), horizonY + 1, Math.min(h * 0.068, w * 0.068), time, daylight, alpha)
 
   // --- The land: a chessboard of fields ------------------------------------
   fillVerticalGradient(
@@ -400,48 +428,16 @@ export const renderOrigin: Renderer = (ctx, alpha, t, time, cfg) => {
     alpha,
   )
 
-  // Perspective checker squares flowing toward the viewer as you scroll.
-  // Only one parity is painted; the ground gradient is the other colour.
-  const rows = 9
-  const groundH = h - horizonY
-  const scroll = t * 3.5
-  const fracScroll = scroll - Math.floor(scroll)
-  const parityBase = Math.floor(scroll)
-  const vpX = w * (0.5 + (0.5 - t) * 0.04)
-  for (let i = -1; i <= rows; i++) {
-    const d0 = Math.max((i + fracScroll) / rows, 0.001)
-    const d1 = Math.min((i + 1 + fracScroll) / rows, 1.4)
-    if (d1 <= d0) continue
-    const y0 = horizonY + groundH * Math.pow(d0, 2.1)
-    const y1 = horizonY + groundH * Math.pow(d1, 2.1)
-    if (y0 > h) continue
-    const colW0 = w * (0.012 + 0.118 * Math.pow(d0, 2.1))
-    const colW1 = w * (0.012 + 0.118 * Math.pow(d1, 2.1))
-    const midD = (d0 + d1) / 2
-    // Fade into haze at the horizon, and out again past the bottom edge.
-    const rowFade = smoothstep(0.05, 0.22, midD) * (1 - smoothstep(0.95, 1.35, midD))
-    if (rowFade <= 0.01) continue
-    for (let j = -16; j < 16; j++) {
-      if ((((i - parityBase + j) % 2) + 2) % 2 !== 0) continue
-      const xa0 = vpX + j * colW0
-      const xb0 = xa0 + colW0
-      const xa1 = vpX + j * colW1
-      const xb1 = xa1 + colW1
-      if (Math.max(xb0, xb1) < 0 || Math.min(xa0, xa1) > w) continue
-      // Squares under the sun catch the light first.
-      const cx = (xa1 + xb1) / 2
-      const sunProx = Math.exp(-Math.pow((cx - sunX) / (w * 0.35), 2))
-      const lit = daylight * (0.25 + 0.75 * sunProx)
-      ctx.fillStyle = mixRgba('#141b31', '#b5803c', lit * 0.6, 0.42 * rowFade * alpha)
-      ctx.beginPath()
-      ctx.moveTo(xa0, y0)
-      ctx.lineTo(xb0, y0)
-      ctx.lineTo(xb1, y1)
-      ctx.lineTo(xa1, y1)
-      ctx.closePath()
-      ctx.fill()
-    }
-  }
+  // The checkerboard flows toward the viewer as you scroll.
+  const board = boardView(w, h, horizonY, t)
+  drawBoard(ctx, w, board, sunX, daylight, alpha)
+
+  drawDawnSheen(ctx, w, h, lerp(sunX, w * 0.2, 0.5), horizonY, starAlpha)
+
+  drawMilkyReflection(ctx, w, h, horizonY, milkyAlpha * 0.4)
+
+  // --- The game on the board ------------------------------------------------
+  drawGame(ctx, w, h, t, board, { sunX, sunY, horizonY, daylight, alpha, sunlight: discUp * sunFade })
 
   // --- Horizon haze + a final bloom over the land ---------------------------
   fillVerticalGradient(

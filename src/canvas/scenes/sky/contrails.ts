@@ -52,6 +52,21 @@ export type ContrailLook = {
   speckAlpha: number
 }
 
+/** Where a plane is now: [cycle index, progress of its head along the crossing]. */
+function crossing(p: ContrailPlane, time: number): [number, number] {
+  // One cycle spans entry off one edge to the TAIL clearing the other; the
+  // phase parks each plane mid-sky at time 0 (reduced motion).
+  const cycles = time / p.period + 0.34 + hash1(p.seed) * 0.3
+  const idx = Math.floor(cycles)
+  return [idx, (cycles - idx) * (1.18 + TRAIL_FRAC) - TRAIL_FRAC]
+}
+
+/** The plane's own position, px. */
+export function linerAt(p: ContrailPlane, w: number, h: number, time: number): [number, number] {
+  const headP = crossing(p, time)[1]
+  return [(p.dir === 1 ? headP : 1 - headP) * w, (p.y + p.slope * headP) * h]
+}
+
 /** Trail length as a fraction of the crossing width. */
 const TRAIL_FRAC = 0.46
 /** Stations along the trail — dense enough that the butt-capped strokes
@@ -77,16 +92,9 @@ export function drawContrails(
   ctx.save()
   ctx.lineCap = 'butt' // round caps overlap at joints → beads; butt chains clean
   for (const p of planes) {
-    // One crossing cycle spans entry off one edge to the TAIL clearing the
-    // other; the phase parks each plane mid-sky at time 0 (reduced motion).
-    const span = 1.18 + TRAIL_FRAC
-    const phase = 0.34 + hash1(p.seed) * 0.3
-    const cycles = time / p.period + phase
-    const cyc = cycles - Math.floor(cycles)
-    const cycIdx = Math.floor(cycles) // re-seeds the turbulence each pass
-    const headP = cyc * span - TRAIL_FRAC // head runs −TRAIL.. 1.18
-    const headX = (p.dir === 1 ? headP : 1 - headP) * w
-    const headY = (p.y + p.slope * headP) * h
+    // `cycIdx` re-seeds the turbulence each pass; the head runs −TRAIL.. 1.18.
+    const [cycIdx, headP] = crossing(p, time)
+    const [headX, headY] = linerAt(p, w, h, time)
     const wBase = Math.max(0.7, unit * 0.0011) * p.scale
     /** Depth along the crossing: a receding lane shrinks toward `shrink`
      *  by the far end; every trail segment keeps the size it was LAID at. */

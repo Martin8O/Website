@@ -42,6 +42,9 @@ export type StarfieldSpec = {
    *  3D layer never mounts anyway). How far the camera travels THROUGH the
    *  field lives in flightMath's `TRAVEL` (E2 — the camera owns the motion). */
   rotSpeed: number
+  /** Top of the scene's land, hills included (fraction of the frame's height):
+   *  stars fade out just above it. Omit for open space. */
+  horizon?: number
 }
 
 export type StarBuffers = {
@@ -74,6 +77,7 @@ export const STARFIELDS: Partial<Record<Theme, StarfieldSpec>> = {
     anchorShare: 0.06,
     anchorBoost: 2.1,
     rotSpeed: 0.004,
+    horizon: 0.56,
   },
   contact: {
     count: 1150,

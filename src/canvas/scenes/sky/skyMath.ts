@@ -6,7 +6,7 @@
  * L2 later).
  */
 
-import { TAU, clamp01, lerp, smoothstep } from '../../toolkit'
+import { TAU, clamp01, lerp, mixHex, smoothstep } from '../../toolkit'
 import { ROLL_BANKS_DEG } from './silhouettes'
 
 // ---------------------------------------------------------------------------
@@ -122,6 +122,36 @@ export function sunArc(pos: number): SunPoint {
     }
   }
   return { x: last[1], y: last[2] }
+}
+
+/** The low sun's look by its height on the arc. Airshow and sunset both draw
+ *  this one, so the disc is the same object through their cross-fade: it warms
+ *  first, then reddens and swells. Radii are fractions of the smaller side. */
+export function lowSun(y: number): {
+  glow: string
+  core: string
+  disc: string
+  glowR: number
+  glowA: number
+  coreR: number
+  discR: number
+  /** 0 = still a day sun, 1 = setting red. */
+  red: number
+} {
+  const warm = smoothstep(0.29, 0.44, y)
+  const red = smoothstep(0.42, 0.72, y)
+  // The colours lose the afternoon's tint again before the red takes over.
+  const tint = warm * (1 - smoothstep(0.44, 0.525, y))
+  return {
+    glow: mixHex(mixHex('#fff3c4', '#ffcf7c', tint), '#c81e08', red),
+    core: mixHex(mixHex('#fffdf0', '#ffe9b4', tint), '#f03510', red),
+    disc: mixHex(mixHex('#fffdf2', '#fff3d0', tint), '#ff4518', red),
+    glowR: 0.32 + 0.08 * warm,
+    glowA: 0.5 - 0.1 * warm,
+    coreR: 0.1 + 0.02 * warm,
+    discR: 0.028 + smoothstep(0.38, 0.72, y) * 0.024,
+    red,
+  }
 }
 
 // ---------------------------------------------------------------------------

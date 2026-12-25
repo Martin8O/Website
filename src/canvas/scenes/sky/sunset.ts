@@ -39,7 +39,7 @@ import {
 import { L159_REAR_FIN_TIP, drawL159Rear } from './aircraft'
 import { drawPuff } from './clouds'
 import { drawContrails, type ContrailPlane } from './contrails'
-import { LANDING, LANDING_S, landingDepth, landingPov, landingShake, sunArc } from './skyMath'
+import { LANDING, LANDING_S, landingDepth, landingPov, landingShake, lowSun, sunArc } from './skyMath'
 
 /** Dusk silhouette ink — buildings, far masses. */
 const INK = '#151020'
@@ -188,6 +188,8 @@ export const renderSunset: Renderer = (ctx, alpha, t, time, cfg) => {
       // The zenith falls toward true night once the roll stops (Martin: the
       // top of the sky darker at the close, the stars carrying it).
       [0, mixHex('#3a2350', '#0c1526', cool)],
+      // Rose down to the horizon (0.71 h): the brightest red belongs to the
+      // glow around the sun, not to the whole skyline.
       [0.42, mixHex('#7e3a5e', '#2c2342', cool)],
       [0.72, mixHex('#c65f63', '#7e3a55', cool)],
       [0.92, mixHex('#f2a35c', '#b8656a', cool)],
@@ -210,21 +212,17 @@ export const renderSunset: Renderer = (ctx, alpha, t, time, cfg) => {
   const sunX = w * sun.x
   const sunY = h * sun.y
   // Redden with the DESCENT itself (arc height), not with scene-local time.
-  const setProg = smoothstep(0.42, 0.72, sun.y)
-  const glowColor = mixHex('#fff3c4', '#c81e08', setProg)
-  const coreColor = mixHex('#fffdf0', '#f03510', setProg)
-  const discColor = mixHex('#fffdf2', '#ff4518', setProg)
-  drawGlow(ctx, sunX, Math.min(sunY, horizonY), unit * 0.4, glowColor, alpha * (0.4 - cool * 0.18))
+  const look = lowSun(sun.y)
+  const setProg = look.red
+  drawGlow(ctx, sunX, Math.min(sunY, horizonY), unit * look.glowR, look.glow, alpha * (look.glowA - cool * 0.18))
   ctx.save()
   ctx.beginPath()
   ctx.rect(0, 0, w, horizonY)
   ctx.clip()
-  drawGlow(ctx, sunX, sunY, unit * 0.12, coreColor, alpha * 0.7 * (1 - cool * 0.5))
-  ctx.fillStyle = rgba(discColor, alpha * (1 - cool * 0.4))
+  drawGlow(ctx, sunX, sunY, unit * look.coreR, look.core, alpha * 0.7 * (1 - cool * 0.5))
+  ctx.fillStyle = rgba(look.disc, alpha * (1 - cool * 0.4))
   ctx.beginPath()
-  // The low sun swells as it sinks — from the airshow's size to a big disc
-  // (holding the airshow's exact size through the cross-fade).
-  ctx.arc(sunX, sunY, unit * (0.028 + smoothstep(0.38, 0.72, sun.y) * 0.024), 0, TAU)
+  ctx.arc(sunX, sunY, unit * look.discR, 0, TAU)
   ctx.fill()
   ctx.restore()
 

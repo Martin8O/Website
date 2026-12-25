@@ -145,7 +145,7 @@ export const OFFER_QUALITY: OfferQuality = {
   heading: 'This website',
   selfItems: [
     {
-      testsLead: '<strong>411 automated tests</strong>',
+      testsLead: '<strong>415 automated tests</strong>',
       html: ' · WCAG accessibility',
       htmlMobile: ' · WCAG',
     },

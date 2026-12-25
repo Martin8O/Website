@@ -12,7 +12,7 @@ export type TestFileEntry = {
   tests: string[]
 }
 
-export const TEST_COUNT = 411
+export const TEST_COUNT = 415
 
 export const TEST_MANIFEST: TestFileEntry[] = [
   {
@@ -194,6 +194,15 @@ export const TEST_MANIFEST: TestFileEntry[] = [
       "ambient traffic > heading follows the current leg (turns at junctions)",
       "ambient traffic > gives every contact a fictional OK- reg, 250–400 kt speed, squawk and TWO turns",
       "ambient traffic > exposes the leg delta so callers can build an aspect-correct heading",
+    ],
+  },
+  {
+    file: "src/canvas/scenes/originChess.test.ts",
+    tests: [
+      "the opening game > starts from the known middlegame and holds before the first move",
+      "the opening game > ends in the mate: rook d8 and bishop g5 against the king on e8",
+      "the opening game > moves one piece at a time and never leaves two on one square",
+      "boardView > fills the ground to the bottom edge and keeps the board in the frame",
     ],
   },
   {

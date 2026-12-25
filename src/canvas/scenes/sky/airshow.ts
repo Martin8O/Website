@@ -46,10 +46,12 @@ import {
 import { drawAircraft, drawL159Pose, drawRibbon, type CraftKind } from './aircraft'
 import { drawPuff } from './clouds'
 import { SILHOUETTES } from './silhouettes'
-import { opposingDisplay, sunArc } from './skyMath'
+import { lowSun, opposingDisplay, sunArc } from './skyMath'
 
 /** Summer distance haze — everything far mixes toward this. */
 const HAZE = '#d9e9f5'
+/** The same haze in late-afternoon light. */
+const LATE_HAZE = '#ecdcc2'
 /** Cool grey-navy of distant parked metal. */
 const METAL = '#333d49'
 
@@ -198,7 +200,10 @@ export const renderAirshow: Renderer = (ctx, alpha, t, time, cfg) => {
   // floating over the cross-fade.
   const condense = alpha * alpha * alpha
 
-  // --- A vivid summer day ----------------------------------------------------
+  // --- A vivid summer day, leaning into late afternoon ------------------------
+  // The warmth grows from the horizon as the sun comes down: the sunset takes
+  // over from a sky already on its way there.
+  const late = smoothstep(0.2, 1.12, cfg.tRaw ?? t)
   // Sky + sun glows are detail-free: one reduced-resolution soft layer,
   // laid down in a single blit (toolkit.beginSoftLayer).
   const bg = beginSoftLayer('airshow-sky', w, h) ?? ctx
@@ -209,10 +214,11 @@ export const renderAirshow: Renderer = (ctx, alpha, t, time, cfg) => {
     w,
     h,
     [
-      [0, '#1663c9'],
-      [0.55, '#7ec3f0'],
-      [0.82, '#c8e6f8'],
-      [1, '#e2f2fb'],
+      [0, mixHex('#1663c9', '#1f61bd', late)],
+      // Low, so the text keeps a blue sky behind it.
+      [0.55, mixHex('#7ec3f0', '#7fbce6', late)],
+      [lerp(0.82, 0.67, late), mixHex('#c8e6f8', '#cfdcdd', late)],
+      [lerp(1, 0.73, late), mixHex('#e2f2fb', '#f8dfb4', late)],
     ],
     alpha,
   )
@@ -222,13 +228,14 @@ export const renderAirshow: Renderer = (ctx, alpha, t, time, cfg) => {
   const sun = sunArc(4.5 + (cfg.tRaw ?? t))
   const sunX = w * sun.x
   const sunY = h * sun.y
-  drawGlow(bg, sunX, sunY, unit * 0.32, '#fff3c4', alpha * 0.5)
-  drawGlow(bg, sunX, sunY, unit * 0.1, '#fffdf0', alpha * 0.8)
+  const look = lowSun(sun.y)
+  drawGlow(bg, sunX, sunY, unit * look.glowR, look.glow, alpha * look.glowA)
+  drawGlow(bg, sunX, sunY, unit * look.coreR, look.core, alpha * 0.75)
   if (bg !== ctx) commitSoftLayer('airshow-sky', ctx)
   ctx.save()
-  ctx.fillStyle = rgba('#fffdf2', alpha * 0.95)
+  ctx.fillStyle = rgba(look.disc, alpha)
   ctx.beginPath()
-  ctx.arc(sunX, sunY, unit * 0.028, 0, Math.PI * 2)
+  ctx.arc(sunX, sunY, unit * look.discR, 0, Math.PI * 2)
   ctx.fill()
   ctx.restore()
 
@@ -257,19 +264,22 @@ export const renderAirshow: Renderer = (ctx, alpha, t, time, cfg) => {
     ['airshow-hills-far', h * 0.703, h * 0.026, 210, '#8fa3b8', 0.55],
     ['airshow-hills-near', h * 0.712, h * 0.018, 230, '#7d9378', 0.5],
   ] as const) {
-    drawBaked(ctx, id, frameSize, 0, y - amp - 1, w, horizonY + 3 - (y - amp - 1), alpha, (g) =>
-      drawRidge(g, { w, y, amp, seed, color: mixHex(color, HAZE, mix), bottom: horizonY + 2, scrollX: 0 }),
-    )
+    // Twice, in the haze of noon and of late afternoon, blended by the hour.
+    for (const [tone, haze, a] of [['', HAZE, alpha], ['-late', LATE_HAZE, alpha * late]] as const) {
+      drawBaked(ctx, id + tone, frameSize, 0, y - amp - 1, w, horizonY + 3 - (y - amp - 1), a, (g) =>
+        drawRidge(g, { w, y, amp, seed, color: mixHex(color, haze, mix), bottom: horizonY + 2, scrollX: 0 }),
+      )
+    }
   }
   // Distant landmark skylines on the far hills: Čáslav (the tower) on the
   // left, Kutná Hora (St. Barbara's Cathedral) on the right — the two towns
   // that bracket Martin's home airfield. Hazy, so they read as far horizon.
   {
-    const cityCol = mixHex('#5f7286', HAZE, 0.44)
+    const cityCol = mixHex('#5f7286', mixHex(HAZE, LATE_HAZE, late), 0.44)
     drawCaslav(ctx, w, h, w * 0.115, cityCol, condense * 0.8)
     drawKutnaHora(ctx, w, h, w * 0.895, cityCol, condense * 0.8)
   }
-  drawGlow(ctx, w * 0.5, horizonY, w * 0.5, '#dff0fa', alpha * 0.25) // ground haze
+  drawGlow(ctx, w * 0.5, horizonY, w * 0.5, mixHex('#dff0fa', '#fde6bf', late), alpha * 0.25) // ground haze
   fillVerticalGradient(
     ctx,
     0,
@@ -277,9 +287,9 @@ export const renderAirshow: Renderer = (ctx, alpha, t, time, cfg) => {
     w,
     h - horizonY,
     [
-      [0, '#a5c49b'],
-      [0.12, '#7fae7a'],
-      [0.42, '#4e8355'],
+      [0, mixHex('#a5c49b', '#b5c190', late)],
+      [0.12, mixHex('#7fae7a', '#8bab70', late)],
+      [0.42, mixHex('#4e8355', '#567f4f', late)],
       [1, '#22392a'],
     ],
     alpha,

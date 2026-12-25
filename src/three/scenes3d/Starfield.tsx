@@ -31,8 +31,10 @@ const VERTEX = /* glsl */ `
   attribute float aSize;
   attribute float aPhase;
   uniform float uScale;
+  uniform float uFloor;
   varying vec3 vColor;
   varying float vPhase;
+  varying float vSky;
 
   void main() {
     vec4 mv = modelViewMatrix * vec4(position, 1.0);
@@ -43,6 +45,8 @@ const VERTEX = /* glsl */ `
     gl_PointSize = min(aSize * uScale / dist, 26.0);
     vColor = aColor;
     vPhase = aPhase;
+    // Stars belong to the sky: none over the land.
+    vSky = smoothstep(uFloor, uFloor + 0.09, gl_Position.y / gl_Position.w);
   }
 `
 
@@ -51,6 +55,7 @@ const FRAGMENT = /* glsl */ `
   uniform float uAlpha;
   varying vec3 vColor;
   varying float vPhase;
+  varying float vSky;
 
   void main() {
     // Soft round sprite: quadratic falloff, exactly zero at the point rim.
@@ -59,7 +64,7 @@ const FRAGMENT = /* glsl */ `
     disc *= disc;
     // Per-star twinkle on the baked phase; time 0 → a fixed mid-brightness.
     float tw = 0.72 + 0.28 * sin(uTime * (0.5 + vPhase * 1.5) + vPhase * 6.2832);
-    gl_FragColor = vec4(vColor, disc * tw * uAlpha);
+    gl_FragColor = vec4(vColor, disc * tw * uAlpha * vSky);
   }
 `
 
@@ -93,9 +98,11 @@ export function Starfield({ theme, frame, flight }: Scene3DProps) {
           uTime: { value: 0 },
           uAlpha: { value: 0 },
           uScale: { value: 800 },
+          // Clip space: 1 = top of the frame, -1 = bottom.
+          uFloor: { value: spec.horizon === undefined ? -9 : 1 - 2 * spec.horizon },
         },
       }),
-    [],
+    [spec],
   )
   useEffect(() => () => material.dispose(), [material])
 

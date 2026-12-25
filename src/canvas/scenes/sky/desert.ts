@@ -232,9 +232,10 @@ function paintBase(ctx: CanvasRenderingContext2D, alpha: number, t: number, tr: 
     h,
     [
       [0, '#7fa2c4'],
-      [0.5, '#c9d3cd'],
-      [0.85, '#efe4c4'],
-      [1, '#f4ecd2'],
+      // The warm band meets the visible horizon (0.6 h).
+      [0.3, '#c3d0cd'],
+      [0.47, '#efdcb2'],
+      [0.6, '#f6dfae'],
     ],
     alpha,
   )
