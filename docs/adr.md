@@ -4,6 +4,22 @@ Short, dated records of *why*. Newest on top. Detail in the linked history/notes
 
 ---
 
+### ADR-111 — The opening plays a famous chess game; the evening sky warms gently (2026-12-25)
+1. **The end of Morphy's Opera Game (Paris 1858) is played by the scroll,** 13.Rxd7 to 17.Rd8#, on an 8×8 board in true
+   perspective inside an endless chequered plain. The position is a pure function of scroll, so scrolling back takes the
+   moves back. The pieces stay small and muted, below the horizon and clear of the text.
+2. **The night is no longer empty:** a dawn glow, the Milky Way (its haze kept as a small picture), mountains with mist
+   and a village whose windows go out one by one. The 3D stars fade out above the land.
+3. **Airshow and sunset share one sun** (`lowSun`), so it no longer changes size or colour at the hand-over. The airshow
+   warms to cream near the horizon, and the desert's warm band now meets the horizon that is seen.
+4. **Tried and dropped:** an orange skyline at sunset (the red belongs around the sun), a golden sky above the clouds,
+   furrows and crops in the plain, large scattered pieces.
+
+*Unchanged:* the flight above the clouds, and the sunset once the airshow has faded out.
+
+*Measured, integrated graphics, production build, 2560×1488 @2:* 60 fps before and after at 5, 8 and 57 % of the page.
+Tests 411 → 415 (the game's start, its mate, one move at a time, the board inside the frame).
+
 ### ADR-110 — The resting desert is a finished picture; the aircraft stay as they are (2026-12-25)
 1. **The desert's base and perimeter follow scroll alone,** so once the scroll has rested for a few frames they are laid
    down as finished pictures, cross-fades included. Aircraft, dust and haze stay live. While scrolling, everything is
