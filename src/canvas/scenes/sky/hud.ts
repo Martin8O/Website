@@ -26,6 +26,8 @@
  * green, so this green appears only in the L-159 moments.
  */
 
+import { getGlassCanvas, queueGlass, resetGlass } from '../../glass'
+import { requestRepaint } from '../../repaint'
 import { TAU, clamp01, lerp, rgba, smoothstep } from '../../toolkit'
 
 export const HUD_GREEN = '#5dff6d'
@@ -94,9 +96,10 @@ let hudSpriteTick = 0
  * their integer readouts, mach/attack 1e-3 = imperceptible needle/alpha
  * steps, targets 0.5 sprite px), so parked or slow frames skip the whole
  * shadowBlur vector pass — this used to re-rasterize a multi-megapixel
- * sprite EVERY frame through chapters 02–03. The stretch blit still runs
- * every frame (CanvasStage wipes the glass each frame) and alpha is applied
- * at blit time, so cross-fades never invalidate the cache.
+ * sprite EVERY frame through chapters 02–03. Alpha is applied at blit time,
+ * so cross-fades never invalidate the cache. On the cockpit glass the blit is
+ * queued (glass.ts), which skips it while neither picture nor alpha changed;
+ * on the world canvas it runs every frame.
  */
 export function drawCockpitHudSoft(ctx: CanvasRenderingContext2D, o: CockpitHudOptions): void {
   if (o.alpha <= 0.01) return
@@ -110,11 +113,20 @@ export function drawCockpitHudSoft(ctx: CanvasRenderingContext2D, o: CockpitHudO
     `${Math.round(o.target.x * kx * 2)}:${Math.round(o.target.y * ky * 2)}:` +
     (o.target2 ? `${Math.round(o.target2.x * kx * 2)}:${Math.round(o.target2.y * ky * 2)}` : 'n')
 
+  const onGlass = ctx.canvas === getGlassCanvas()
+
   let entry = hudSprites.find((e) => e.key === key)
   if (!entry) {
     if (hudSprites.length < 2) {
-      entry = { canvas: document.createElement('canvas'), key: '', last: 0 }
-      hudSprites.push(entry)
+      const fresh: HudSpriteEntry = { canvas: document.createElement('canvas'), key: '', last: 0 }
+      // Handed back empty after a GPU reset: draw it, and the glass, again.
+      fresh.canvas.addEventListener('contextrestored', () => {
+        fresh.key = ''
+        resetGlass()
+        requestRepaint()
+      })
+      hudSprites.push(fresh)
+      entry = fresh
     } else {
       // Evict the least-recently-used slot.
       entry = hudSprites[0].last <= hudSprites[1].last ? hudSprites[0] : hudSprites[1]
@@ -126,7 +138,8 @@ export function drawCockpitHudSoft(ctx: CanvasRenderingContext2D, o: CockpitHudO
     }
     const g = c.getContext('2d')
     if (!g) {
-      drawCockpitHud(ctx, o)
+      if (onGlass) queueGlass(`${key}:${o.alpha}`, (glass) => drawCockpitHud(glass, o))
+      else drawCockpitHud(ctx, o)
       return
     }
     g.clearRect(0, 0, W, H)
@@ -141,10 +154,17 @@ export function drawCockpitHudSoft(ctx: CanvasRenderingContext2D, o: CockpitHudO
     entry.key = key
   }
   entry.last = ++hudSpriteTick
-  ctx.save()
-  ctx.globalAlpha = o.alpha
-  ctx.drawImage(entry.canvas, 0, 0, o.w, o.h)
-  ctx.restore()
+  // Two slots for at most two HUDs a frame: a queued sprite is never reused
+  // before the glass is committed.
+  const sprite = entry.canvas
+  const blit = (target: CanvasRenderingContext2D) => {
+    target.save()
+    target.globalAlpha = o.alpha
+    target.drawImage(sprite, 0, 0, o.w, o.h)
+    target.restore()
+  }
+  if (onGlass) queueGlass(`${key}:${o.alpha}`, blit)
+  else blit(ctx)
 }
 
 export function drawCockpitHud(ctx: CanvasRenderingContext2D, o: CockpitHudOptions): void {

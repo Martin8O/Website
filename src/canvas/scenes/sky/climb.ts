@@ -64,6 +64,11 @@ export const renderClimb: Renderer = (ctx, alpha, t, time, cfg) => {
   // white-out only at the very end (the L-39 melts into it), no above phase.
   const { fog, above, approach } = cfg.hero3d ? heroClimbPunch(t) : cloudPunch(t)
   const below = 1 - above
+  // Inside the cloud the white owns the whole frame, so neither world is
+  // painted under it. The white is a touch see-through until just before the
+  // peak and fully opaque at it, so the hand-over has no step.
+  const whiteA = 0.985 + 0.015 * smoothstep(0.95, 0.9995, fog)
+  const sealed = alpha >= 1 && fog >= 0.9995
 
   // World drift: 2D-only mode keeps the original "scroll IS the climb"
   // streaming; in hero-flip mode the world answers the AIRCRAFT's own
@@ -89,7 +94,7 @@ export const renderClimb: Renderer = (ctx, alpha, t, time, cfg) => {
   }
 
   // ==== BELOW THE DECK ======================================================
-  if (below > 0.004) {
+  if (below > 0.004 && !sealed) {
     const a = alpha * below
     const dim = approach * 0.65 // the ceiling steals the light as it closes in
 
@@ -275,7 +280,7 @@ export const renderClimb: Renderer = (ctx, alpha, t, time, cfg) => {
   }
 
   // ==== ABOVE THE DECK — the cumulus sea ====================================
-  if (above > 0.004) {
+  if (above > 0.004 && !sealed) {
     const a = alpha * above
 
     const bg = beginSoftLayer('climb-above', w, h) ?? ctx
@@ -473,7 +478,7 @@ export const renderClimb: Renderer = (ctx, alpha, t, time, cfg) => {
   if (fog > 0.004) {
     const f = alpha * fog
     ctx.save()
-    ctx.fillStyle = rgba('#eef2f7', clamp01(f * 0.985))
+    ctx.fillStyle = rgba('#eef2f7', clamp01(f * whiteA))
     ctx.fillRect(0, 0, w, h)
 
     // Buffeting: a small jitter on the vapour + rain layer only (the flat

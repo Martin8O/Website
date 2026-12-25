@@ -17,6 +17,7 @@ import {
   pulsePhase,
   storyWaveR,
   terrainHeight,
+  TRACE_DONE,
   traceReveal,
   waveBand,
 } from './bitcoinMath'
@@ -183,6 +184,7 @@ describe('story choreography', () => {
     expect(traceReveal(0, 0)).toBe(0)
     expect(traceReveal(0, BTC.traceT1 + 0.07)).toBe(1)
     expect(traceReveal(2.3, BTC.traceT1 + 0.07)).toBe(1)
+    for (const d of [0, 1.1, 2.3, 4]) expect(traceReveal(d, TRACE_DONE)).toBe(1)
     expect(traceReveal(2.3, BTC.traceT0)).toBe(0)
     expect(traceReveal(0.2, 0.12)).toBeGreaterThan(traceReveal(1.8, 0.12))
     // The mountains stand complete before the impulse lands.

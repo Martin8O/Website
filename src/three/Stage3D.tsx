@@ -149,12 +149,14 @@ function FrameController({ flight, frame }: { flight: FlightRig; frame: Frame3D 
   // fades in on arrival / out on leave, blur and touch lift; positions are
   // viewport-normalized so no resize handling is needed.
   const ptr = useRef({ tx: 0.5, ty: 0.5, ta: 0, x: 0.5, y: 0.5, a: 0 }).current
-  // Whether any theme in this frame has a 3D scene. Chapters carried by the
-  // 2D world alone (calm, bitcoin, dev, offer) skip the GPU draw entirely and
-  // hide the canvas, so the compositor stops blending an empty full-screen
-  // layer over the 2D world. Scene useFrames keep running (their parking and
-  // fade logic needs every frame); only the draw is skipped.
-  const live = useRef({ now: true, shown: true }).current
+  // Whether this frame has anything to draw: a theme with a 3D scene, and in
+  // it something actually visible. Chapters carried by the 2D world alone
+  // (calm, bitcoin, dev, offer) and the stretches between two aircraft beats
+  // skip the GPU draw entirely and hide the canvas, so the compositor stops
+  // blending an empty full-screen layer over the 2D world. Scene useFrames
+  // keep running (their parking and fade logic needs every frame); only the
+  // draw is skipped.
+  const live = useRef({ themed: true, shown: true }).current
 
   // Dev-only verification hook (the __paintFrame idiom): tooling reads the
   // live frame snapshot to assert the 3D layer tracks the 2D timeline.
@@ -232,7 +234,7 @@ function FrameController({ flight, frame }: { flight: FlightRig; frame: Frame3D 
       }
     }
     frame.count = n
-    live.now =
+    live.themed =
       !!resolved &&
       (RENDERERS_3D[resolved.base.run.theme] != null ||
         (resolved.incoming != null && RENDERERS_3D[resolved.incoming.run.theme] != null))
@@ -292,8 +294,10 @@ function FrameController({ flight, frame }: { flight: FlightRig; frame: Frame3D 
   )
 
   // Render takeover (a positive priority replaces R3F's own draw): draw only
-  // while a 3D theme owns part of the frame. The canvas is re-shown in the
-  // same tick as its first fresh draw, so a stale frame never flashes.
+  // while a 3D theme owns part of the frame AND one of its objects is visible
+  // (every scene's own useFrame has decided that by now). The canvas is
+  // re-shown in the same tick as its first fresh draw, so a stale frame never
+  // flashes.
   useFrame(({ gl: renderer, scene: root, camera }) => {
     if (getResStep() > 0 && ++shadowCheck.frames >= 120) shadowCheck.dirty = true
     if (shadowCheck.dirty) {
@@ -301,14 +305,26 @@ function FrameController({ flight, frame }: { flight: FlightRig; frame: Frame3D 
       shadowCheck.frames = 0
       fitShadowMaps(root, shadowScale(getResStep()))
     }
-    if (live.now) renderer.render(root, camera)
-    if (live.now !== live.shown) {
-      live.shown = live.now
-      renderer.domElement.style.visibility = live.now ? '' : 'hidden'
+    const now = live.themed && hasVisibleDrawable(root)
+    if (now) renderer.render(root, camera)
+    if (now !== live.shown) {
+      live.shown = now
+      renderer.domElement.style.visibility = now ? '' : 'hidden'
     }
   }, 1)
 
   return null
+}
+
+/** Whether anything under `o` would be drawn. Scenes hide whole subtrees while
+ *  off-beat, so an empty frame is decided in a handful of steps and a full one
+ *  at its first mesh. */
+function hasVisibleDrawable(o: THREE.Object3D): boolean {
+  if (!o.visible) return false
+  const d = o as Partial<THREE.Mesh & THREE.Points & THREE.Line & THREE.Sprite>
+  if (d.isMesh || d.isPoints || d.isLine || d.isSprite) return true
+  for (const child of o.children) if (hasVisibleDrawable(child)) return true
+  return false
 }
 
 /** Sizes every shadow-casting light's map to its built size × `scale`. The

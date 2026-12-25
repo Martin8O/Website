@@ -62,6 +62,7 @@ import {
   pulsePhase,
   storyWaveR,
   terrainHeight,
+  TRACE_DONE,
   traceReveal,
   waveBand,
   type Cam,
@@ -126,6 +127,8 @@ for (let iz = 0; iz < NZ; iz++) {
   ROW_COLOR.push(mixHex(WIRE_LO, WIRE_HI, 0.18 + Math.min(0.6, (sum / NX) * 2.6)))
 }
 const COL_COLOR = mixHex(WIRE_LO, WIRE_HI, 0.42)
+/** Peers' resting height on the terrain. */
+const NODE_H = Float64Array.from(NODES, (n) => terrainHeight(n.x, n.z) + 0.012)
 
 /** The world-map dot matrix (land cells only), as [ix, iy] pairs. */
 const MAP_DOTS: Array<readonly [number, number]> = []
@@ -257,6 +260,19 @@ const SXa = new Float64Array(NV)
 const SYa = new Float64Array(NV)
 const SBa = new Float64Array(NV)
 const SRa = new Float64Array(NV)
+
+/** Strokes one mesh segment between two projected vertices. The mesh is drawn
+ *  segment by segment ON PURPOSE, not as one polyline per row: a GPU canvas
+ *  draws a lone straight line as a simple quad and batches thousands of them,
+ *  while a long antialiased polyline is among the slowest things it can be
+ *  given (measured on integrated graphics at high density: the same mesh as
+ *  polylines held the whole chapter near 20 fps). */
+function strokeSegment(ctx: CanvasRenderingContext2D, i: number, j: number): void {
+  ctx.beginPath()
+  ctx.moveTo(SXa[i], SYa[i])
+  ctx.lineTo(SXa[j], SYa[j])
+  ctx.stroke()
+}
 const NSX = new Float64Array(NODES.length)
 const NSY = new Float64Array(NODES.length)
 const NSS = new Float64Array(NODES.length)
@@ -333,6 +349,31 @@ function getMapLayer(
   mapCache = c
   mapCacheKey = key
   return c
+}
+
+/** Strokes a quadratic curve as short straight segments (see strokeSegment). */
+function strokeCurve(
+  ctx: CanvasRenderingContext2D,
+  ax: number,
+  ay: number,
+  cx: number,
+  cy: number,
+  bx: number,
+  by: number,
+): void {
+  const n = Math.max(4, Math.min(48, Math.ceil(Math.hypot(bx - ax, by - ay) / 12)))
+  let x0 = ax
+  let y0 = ay
+  for (let k = 1; k <= n; k++) {
+    const x1 = quadAt(ax, cx, bx, k / n)
+    const y1 = quadAt(ay, cy, by, k / n)
+    ctx.beginPath()
+    ctx.moveTo(x0, y0)
+    ctx.lineTo(x1, y1)
+    ctx.stroke()
+    x0 = x1
+    y0 = y1
+  }
 }
 
 /** Quadratic Bézier at parameter s. */
@@ -495,17 +536,15 @@ export const renderBitcoin: Renderer = (ctx, alpha, t, time, cfg) => {
         const myc = Math.max(h * 0.005, Math.min(ny2, hy) - Math.abs(hx - nx2) * 0.14 - h * 0.008)
         ctx.strokeStyle = rgba('#9fc2ec', 0.09 * mapA * hf)
         ctx.lineWidth = 1
-        ctx.beginPath()
-        ctx.moveTo(nx2, ny2)
-        ctx.quadraticCurveTo(mxc, myc, hx, hy)
-        ctx.stroke()
+        strokeCurve(ctx, nx2, ny2, mxc, myc, hx, hy)
         // One fast light EACH WAY per feeder, at the same pixel speed as
         // every other transaction — photons don't do ballistics (rev14).
         const lenM = Math.hypot(hx - nx2, hy - ny2) + 1
+        ctx.globalAlpha *= 0.5 * mapA * hf
+        ctx.fillStyle = GOLD
         for (let pu = 0; pu < 2; pu++) {
           const ph0 = (((hash1(701 + k * 3.3 + pu * 11.1) + (time * unit * 0.33) / lenM) % 1) + 1) % 1
           const u = pu === 0 ? ph0 : 1 - ph0
-          ctx.fillStyle = rgba(GOLD, 0.5 * mapA * hf)
           ctx.fillRect(quadAt(nx2, mxc, hx, u) - 1, quadAt(ny2, myc, hy, u) - 1, 2, 2)
         }
       }
@@ -528,6 +567,8 @@ export const renderBitcoin: Renderer = (ctx, alpha, t, time, cfg) => {
     }
     // Great arcs, each carrying THREE staggered lights with little tails —
     // the network never rests.
+    const arcA = ctx.globalAlpha
+    ctx.fillStyle = GOLD
     for (let k = 0; k < MAP_ARCS.length; k++) {
       const [ia, ib] = MAP_ARCS[k]
       const ax = mx0 + CITIES[ia].x * cellW
@@ -538,12 +579,10 @@ export const renderBitcoin: Renderer = (ctx, alpha, t, time, cfg) => {
       if (hfArc <= 0.01) continue
       const mxc = (ax + bx) / 2
       const myc = Math.max(h * 0.005, Math.min(ay, by) - Math.abs(bx - ax) * 0.16 - h * 0.02)
+      ctx.globalAlpha = arcA
       ctx.strokeStyle = rgba(GOLD, 0.13 * mapA * hfArc)
       ctx.lineWidth = 1
-      ctx.beginPath()
-      ctx.moveTo(ax, ay)
-      ctx.quadraticCurveTo(mxc, myc, bx, by)
-      ctx.stroke()
+      strokeCurve(ctx, ax, ay, mxc, myc, bx, by)
       // Constant PIXEL speed on every arc — short hops fly exactly as fast
       // as ocean crossings — and the lights run BOTH ways (rev14).
       const arcLen = Math.hypot(bx - ax, by - ay) + 1
@@ -554,14 +593,14 @@ export const renderBitcoin: Renderer = (ctx, alpha, t, time, cfg) => {
         const ph = up ? ph0 : 1 - ph0
         const lx = quadAt(ax, mxc, bx, ph)
         const ly = quadAt(ay, myc, by, ph)
-        ctx.fillStyle = rgba(GOLD, 0.6 * mapA * hfArc)
+        ctx.globalAlpha = arcA * 0.6 * mapA * hfArc
         ctx.fillRect(lx - 1.2, ly - 1.2, 2.4, 2.4)
         // Two dimming tail dots trailing the head.
         for (let tr = 1; tr <= 2; tr++) {
           const pht = Math.max(0, Math.min(1, ph + (up ? -1 : 1) * tr * tailPh))
           const tx = quadAt(ax, mxc, bx, pht)
           const ty = quadAt(ay, myc, by, pht)
-          ctx.fillStyle = rgba(GOLD, 0.6 * mapA * hfArc * (0.45 - tr * 0.16))
+          ctx.globalAlpha = arcA * 0.6 * mapA * hfArc * (0.45 - tr * 0.16)
           ctx.fillRect(tx - 0.9, ty - 0.9, 1.8, 1.8)
         }
       }
@@ -624,14 +663,15 @@ export const renderBitcoin: Renderer = (ctx, alpha, t, time, cfg) => {
         ctx.globalAlpha = cityA * (0.55 + 0.25 * hb)
         ctx.fillStyle = mixHex('#0b1a30', WIRE_HI, 0.1 + 0.08 * hw)
         ctx.fillRect(x0, y0, wpx, hpx)
-        // Lit windows — sparse dot columns.
+        // Lit windows — sparse dot columns. Which ones are lit hangs on the
+        // window's own row and column, never on its screen position: the
+        // camera always sways, and a position-seeded pattern would reshuffle
+        // every frame and flicker.
         ctx.fillStyle = WIRE_HI
-        for (let wy = y0 + 3; wy < bY - 2; wy += 5) {
-          for (let wx = x0 + 1.5; wx < x0 + wpx - 1; wx += 3.4) {
-            if (hash1(wx * 3.1 + wy * 7.7 + b) < 0.26) {
-              ctx.globalAlpha = cityA * 0.32
-              ctx.fillRect(wx, wy, 1, 1)
-            }
+        ctx.globalAlpha = cityA * 0.32
+        for (let row = 0, wy = y0 + 3; wy < bY - 2; row++, wy += 5) {
+          for (let col = 0, wx = x0 + 1.5; wx < x0 + wpx - 1; col++, wx += 3.4) {
+            if (hash1(900 + ci * 571.3 + b * 41.7 + row * 7.7 + col * 3.1) < 0.26) ctx.fillRect(wx, wy, 1, 1)
           }
         }
         // Antenna on the tall ones.
@@ -655,6 +695,7 @@ export const renderBitcoin: Renderer = (ctx, alpha, t, time, cfg) => {
 
   // --- Terrain: project every vertex (wave lift + cursor bump) ---------------
   const bumpR = unit * 0.17
+  const traced = t >= TRACE_DONE
   for (let i = 0; i < NV; i++) {
     let y = GHa[i]
     let boost = 0
@@ -691,7 +732,7 @@ export const renderBitcoin: Renderer = (ctx, alpha, t, time, cfg) => {
     SXa[i] = sx
     SYa[i] = sy
     SBa[i] = boost
-    SRa[i] = traceReveal(GDa[i], t)
+    SRa[i] = traced ? 1 : traceReveal(GDa[i], t)
   }
 
   // Rows (constant z): the main relief lines, tinted by their own relief.
@@ -703,43 +744,20 @@ export const renderBitcoin: Renderer = (ctx, alpha, t, time, cfg) => {
     if (rowA <= 0.01) continue
     ctx.strokeStyle = ROW_COLOR[iz]
     ctx.globalAlpha = rowA
-    ctx.beginPath()
-    let open = false
     for (let ix = 0; ix < NX - 1; ix++) {
       const i = iz * NX + ix
-      if (Math.min(SRa[i], SRa[i + 1]) >= 0.5) {
-        if (!open) {
-          ctx.moveTo(SXa[i], SYa[i])
-          open = true
-        }
-        ctx.lineTo(SXa[i + 1], SYa[i + 1])
-      } else {
-        open = false
-      }
+      if (Math.min(SRa[i], SRa[i + 1]) >= 0.5) strokeSegment(ctx, i, i + 1)
     }
-    ctx.stroke()
   }
   // Columns (constant x): quieter cross-hatch that completes the mesh.
   ctx.strokeStyle = COL_COLOR
   ctx.lineWidth = 0.8
   for (let ix = 0; ix < NX; ix += 1) {
     ctx.globalAlpha = alpha * 0.22
-    ctx.beginPath()
-    let open = false
     for (let iz = 0; iz < NZ - 1; iz++) {
       const i = iz * NX + ix
-      const j = i + NX
-      if (Math.min(SRa[i], SRa[j]) >= 0.5) {
-        if (!open) {
-          ctx.moveTo(SXa[i], SYa[i])
-          open = true
-        }
-        ctx.lineTo(SXa[j], SYa[j])
-      } else {
-        open = false
-      }
+      if (Math.min(SRa[i], SRa[i + NX]) >= 0.5) strokeSegment(ctx, i, i + NX)
     }
-    ctx.stroke()
   }
   // Excited segments (wave band + cursor swell) re-drawn bright on top.
   ctx.lineWidth = 1
@@ -750,10 +768,7 @@ export const renderBitcoin: Renderer = (ctx, alpha, t, time, cfg) => {
       if (b <= 0.05 || Math.min(SRa[i], SRa[i + 1]) < 0.5) continue
       ctx.globalAlpha = Math.min(0.9, b) * 0.7 * alpha
       ctx.strokeStyle = mixHex(WIRE_HI, '#ffffff', Math.min(1, b) * 0.35)
-      ctx.beginPath()
-      ctx.moveTo(SXa[i], SYa[i])
-      ctx.lineTo(SXa[i + 1], SYa[i + 1])
-      ctx.stroke()
+      strokeSegment(ctx, i, i + 1)
     }
   }
   // The drawing frontier while the world traces itself in.
@@ -851,7 +866,7 @@ export const renderBitcoin: Renderer = (ctx, alpha, t, time, cfg) => {
   // --- Network: peers on the terrain -----------------------------------------
   for (let i = 0; i < NODES.length; i++) {
     const n = NODES[i]
-    let y = terrainHeight(n.x, n.z) + 0.012
+    let y = NODE_H[i]
     let boost = 0
     if (wave) {
       const band = waveBand(n.dist, wave.r)

@@ -27,9 +27,11 @@ export type SceneConfig = {
    *  channel: scenes must look complete at a = 0. */
   pointer?: { x: number; y: number; a: number }
   /** Cockpit glass: a transparent 2D layer ABOVE the 3D stage (and under
-   *  the DOM text). Glass symbology — the green head-up display — paints
-   *  here so the 3D world flies BEHIND it. Absent → paint the same content
-   *  on the main ctx (identical result when no overlay is mounted). */
+   *  the DOM text). Glass symbology — the green head-up display — goes
+   *  here so the 3D world flies BEHIND it. Never draw on it directly: queue
+   *  the picture with `queueGlass` (glass.ts), which wipes, paints and hides
+   *  the layer as needed. Absent → paint the same content on the main ctx
+   *  (identical result when no overlay is mounted). */
   glass?: CanvasRenderingContext2D
   /** Cross-fade weight (0..1) of the scene painted ON TOP of this slot —
    *  the incoming scene's alpha while this one is the base. On the main

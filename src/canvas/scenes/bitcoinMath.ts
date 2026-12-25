@@ -1,7 +1,7 @@
 /**
  * BITCOIN — pure math for the living-blockchain world (chapter 07,
- * "Bitcoin"). No DOM, no clock, no state: every function is deterministic in
- * its inputs so the scene stays scrubbable and unit-testable.
+ * "Bitcoin"). No DOM, no clock: every function is deterministic in
+ * its inputs (the last camera's trig is remembered, never observable) so the scene stays scrubbable and unit-testable.
  *
  * The world is a 3D valley seen from a raised camera: a wireframe TERRAIN
  * (heightfield of summed sines with a flattened clearing at its heart), a
@@ -85,16 +85,18 @@ export function netDist(ax: number, az: number, bx: number, bz: number): number 
   return Math.hypot(ax - bx, (az - bz) * 1.6)
 }
 
+/** The heightfield's fixed wave phases. */
+const p1 = hash1(31.7) * TAU
+const p2 = hash1(77.1) * TAU
+const p3 = hash1(11.3) * TAU
+const p4 = hash1(53.9) * TAU
+
 /**
  * The heightfield: rolling near ground swelling into a far mountain wall,
  * with a radial clearing flattening everything around the pad so the ₿
  * stands on calm ground. Deterministic; range ≈ [0, 0.5].
  */
 export function terrainHeight(x: number, z: number): number {
-  const p1 = hash1(31.7) * TAU
-  const p2 = hash1(77.1) * TAU
-  const p3 = hash1(11.3) * TAU
-  const p4 = hash1(53.9) * TAU
   // Far wall: peaky (folded) ridges that only stand up beyond mid-depth —
   // sharpened + double-folded per the dense `btc animuj` data-mountains.
   const ridge =
@@ -130,6 +132,10 @@ function clamp(n: number, lo: number, hi: number): number {
  *  normalized units + the perspective factor `s`. */
 export type Projected = { nx: number; ny: number; s: number }
 
+/** Sines/cosines of the last camera seen: a frame projects thousands of points
+ *  through one camera, so they are worked out once per camera, not per point. */
+const camTrig = { yaw: NaN, pitch: NaN, cy: 1, sy: 0, cp: 1, sp: 0 }
+
 /**
  * Perspective projection through the camera rig. Returns screen offsets from
  * the projection centre in normalized units (multiply by the renderer's
@@ -138,13 +144,18 @@ export type Projected = { nx: number; ny: number; s: number }
  * vertices per frame, and per-call result objects were pure GC churn.
  */
 export function project(p: Vec3, cam: Cam, out?: Projected): Projected {
-  const cy = Math.cos(cam.yaw)
-  const sy = Math.sin(cam.yaw)
+  if (cam.yaw !== camTrig.yaw || cam.pitch !== camTrig.pitch) {
+    camTrig.yaw = cam.yaw
+    camTrig.pitch = cam.pitch
+    camTrig.cy = Math.cos(cam.yaw)
+    camTrig.sy = Math.sin(cam.yaw)
+    camTrig.cp = Math.cos(cam.pitch)
+    camTrig.sp = Math.sin(cam.pitch)
+  }
+  const { cy, sy, cp, sp } = camTrig
   const x1 = p.x * cy - (p.z - CAM.orbitZ) * sy
   const z1 = p.x * sy + (p.z - CAM.orbitZ) * cy
   const y1 = p.y - CAM.elev
-  const cp = Math.cos(cam.pitch)
-  const sp = Math.sin(cam.pitch)
   const y2 = y1 * cp + z1 * sp
   const z2 = -y1 * sp + z1 * cp
   const s = CAM.fov / Math.max(z2 + CAM.dist, 0.12)
@@ -249,11 +260,18 @@ export function nodeLit(dist: number, t: number): number {
   return smoothstep(-0.03, 0.09, r - dist)
 }
 
+/** Scene time each vertex takes to draw in. */
+const TRACE_RAMP = 0.06
+
+/** From here on every vertex is fully drawn in (a hair past the last ramp, so
+ *  rounding never matters). */
+export const TRACE_DONE = BTC.traceT1 + TRACE_RAMP + 0.001
+
 /** Terrain trace-in: how revealed a vertex at pad-distance `d` is at scene
  *  time `t` (0 hidden → 1 drawn). The wireframe draws outward from the pad. */
 export function traceReveal(d: number, t: number): number {
   const t0 = BTC.traceT0 + clamp01(d / 2.3) * (BTC.traceT1 - BTC.traceT0)
-  return smoothstep(t0, t0 + 0.06, t)
+  return smoothstep(t0, t0 + TRACE_RAMP, t)
 }
 
 /** The coin's heartbeat — a lub-dub envelope, 0..1, restarting every

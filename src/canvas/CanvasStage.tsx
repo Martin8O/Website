@@ -13,7 +13,7 @@ import { buildCalm } from '../three/heroLoad'
 import { paints2D, paintsHero2D } from '../three/owned3d'
 import type { WorldMode } from '../three/worldMode'
 import { setCamRigOffset } from './camRig'
-import { getGlassCanvas } from './glass'
+import { beginGlass, commitGlass, getGlassCanvas, resetGlass } from './glass'
 import { canStepDown, canvasDpr, createPace, getResStep, setResStep, tickPace } from './resolution'
 import { getRenderer, prefetchLazyScenes } from './registry'
 import { repaintEpoch } from './repaint'
@@ -93,7 +93,6 @@ export function CanvasStage({
     let glassFor: HTMLCanvasElement | null = null
     let glassW = 0
     let glassH = 0
-    let glassDirty = false
     const ensureGlass = (): CanvasRenderingContext2D | null => {
       const el = getGlassCanvas()
       if (!el) {
@@ -107,6 +106,12 @@ export function CanvasStage({
         glassFor = el
         glassCtx = el.getContext('2d')
         glassW = 0
+        // A browser may drop a canvas and hand it back empty (GPU reset):
+        // size it and paint it afresh, or a parked HUD would stay blank.
+        el.addEventListener('contextrestored', () => {
+          glassW = 0
+          needsPaint = true
+        })
       }
       if (glassCtx && (glassW !== w || glassH !== h)) {
         glassW = w
@@ -114,6 +119,7 @@ export function CanvasStage({
         el.width = Math.round(w * glassDpr)
         el.height = Math.round(h * glassDpr)
         glassCtx.setTransform(glassDpr, 0, 0, glassDpr, 0, 0)
+        resetGlass()
       }
       return glassCtx
     }
@@ -251,9 +257,6 @@ export function CanvasStage({
         shakeGate: reducedMotion ? 0 : shakeGate,
       }
       render(ctx, slot.alpha, slot.t, time, cfg)
-      // The glass carries content only while a sky scene paints its HUD —
-      // mark it for a wipe so nothing lingers once the section is left.
-      if (glass && slot.run.theme === 'sky') glassDirty = true
     }
 
     const paint = (now: number) => {
@@ -289,13 +292,10 @@ export function CanvasStage({
 
       const frame = resolveSceneFrame(chapterPosition(progress, count, CHAPTER_WEIGHTS), runs, count)
 
-      // Cockpit glass: wiped whenever the last frame left symbology on it,
-      // then handed to the scenes below the frame's slots.
+      // Cockpit glass: the scenes below queue their HUD for it, and it is
+      // committed after them (repainted only if the picture changed).
       const glass = ensureGlass()
-      if (glass && glassDirty) {
-        glass.clearRect(0, 0, w, h)
-        glassDirty = false
-      }
+      beginGlass()
 
       // Safety floor — scenes contract to paint opaque, but never flash white.
       ctx.fillStyle = '#06070a'
@@ -304,6 +304,7 @@ export function CanvasStage({
         drawSlot(frame.base, time, glass, frame.incoming?.alpha ?? 0)
         if (frame.incoming) drawSlot(frame.incoming, time, glass, 0)
       }
+      if (glass) commitGlass(glass, w, h)
 
       // The B2.3d overhead pass rocks the DOM text along with the canvas —
       // the cards live outside the canvas, so the same shake signal rides
