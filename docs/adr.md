@@ -4,6 +4,20 @@ Short, dated records of *why*. Newest on top. Detail in the linked history/notes
 
 ---
 
+### ADR-109 — The workshop's city and window bloom are kept as pictures (2026-12-25)
+1. **The resting city is one picture.** Its seven rows and the fog between them only move with the pointer, so once the
+   pointer has rested for a few frames they are laid down as a single image. While it moves, the rows are drawn as before.
+2. **A landed window's rim bloom is a picture,** kept at half density because it is all blur. A wide canvas shadow was
+   the scene's costliest single operation. Windows still in flight change size every frame and blur live.
+3. **The floor grid is stroked segment by segment,** for the reason given in ADR-107.
+4. **Bitcoin skips terrain segments outside the frame,** about a third of the mesh. In the calm scene only the wavy band
+   of each water tint is a path; the rest is a rectangle.
+5. **Tried and dropped: the aurora on one reduced-resolution layer.** Many very faint glows round differently on a
+   transparent layer: up to 50/255 off at phone size, for about 2 ms a frame.
+
+*Measured, integrated graphics, production build:* 1728×1165 @2 workshop 48 → 60 fps, its end 43 → 50; 2560×1488 @2
+workshop 40 → 49, its end unchanged. Pictures differ by at most about 16/255 on 0.5 % of pixels on desktop.
+
 ### ADR-108 — Still parts of the desert and airshow are baked (2026-12-25)
 1. **What never moves is painted once** (`canvas/baked.ts`): the airshow's hills, treeline, both aircraft rows and the
    crowd's bodies. A bake sits on device pixels, is keyed by size and density, and takes the cross-fade alpha at blit
