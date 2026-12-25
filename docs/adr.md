@@ -4,6 +4,20 @@ Short, dated records of *why*. Newest on top. Detail in the linked history/notes
 
 ---
 
+### ADR-108 — Still parts of the desert and airshow are baked (2026-12-25)
+1. **What never moves is painted once** (`canvas/baked.ts`): the airshow's hills, treeline, both aircraft rows and the
+   crowd's bodies. A bake sits on device pixels, is keyed by size and density, and takes the cross-fade alpha at blit
+   time, so a fade never repaints it. Each part is baked on its own, because they fade at different strengths.
+2. **The desert's parked aircraft are stamps** (`drawParkedAircraft`). They move with the pan, so the picture is painted
+   at twice the density and stays crisp between pixels. Only their edge smoothing differs from before.
+3. **Ridges trace only the vertices around the frame,** and the layers of one mountain range fill as one shape at full
+   strength. Mid-fade each layer keeps its own pass, which preserves the look of the dissolve.
+4. **The main canvas recovers after a lost 2D context.** The browser hands it back empty and without its density scale;
+   it is now sized and scaled again. Bakes and stamps repaint themselves too.
+
+*Measured, integrated graphics:* 1728×1117 @2 desert 42–49 → 60 fps, the fade between them 32–39 → 60, airshow
+47–56 → 60; 2560×1440 @2 fade 29 → 51. Without a GPU the fade and the airshow cost about 15–20 % less.
+
 ### ADR-107 — Bitcoin mesh in short strokes, empty layers switched off (2026-12-25)
 1. **Mesh and map curves are stroked segment by segment** (`bitcoin.ts`, `strokeSegment` / `strokeCurve`). The cost
    was the length of the antialiased polylines, not the number of strokes: batching whole lines into one path gained
