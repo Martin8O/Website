@@ -4,6 +4,18 @@ Short, dated records of *why*. Newest on top. Detail in the linked history/notes
 
 ---
 
+### ADR-116 — Tinted clouds are freed when their scene is left behind (2026-12-26)
+1. **Why:** every scene keeps its own tinted copies of the cloud pictures (ADR-112), and they stayed in memory for the whole
+   visit, long after the last cloud.
+2. **A sheet nothing has drawn for 15 seconds is freed** and tinted again on its next use. The render loop looks every two
+   seconds. Only the clouds follow this rule; other kept pictures are small or already released by their scene.
+3. **The way back is prepared:** the first part of the desert tints the cloud sea one row per frame, so the cruise does not
+   have to tint it all in one frame. The climb already did the same behind its white-out.
+4. **Not with reduced motion:** that stage paints only on demand, so the clouds on screen would look unused.
+
+*Measured, all canvases of the 2D world, in the calm scene:* 124 → 101 MB at 1920×1080 @1, 172 → 143 MB at 1440×900 @2.
+Six positions are identical to the previous build, also after a release and return. Tests stay at 415.
+
 ### ADR-115 — Wild geese fly over the opening in true perspective (2026-12-26)
 1. **Why:** the birds of ADR-112 were drawn from the front but slid sideways, and their bent wings and long glides belong to
    birds of prey, which do not travel in flocks.
