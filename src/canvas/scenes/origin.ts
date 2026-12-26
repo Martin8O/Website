@@ -33,6 +33,7 @@ import {
   rgba,
   smoothstep,
 } from '../toolkit'
+import { drawBirds } from './originBirds'
 import { boardView, drawBoard, drawGame } from './originChess'
 import { drawDawnGlow, drawDawnSheen, drawFarRange, drawMilkyHaze, drawMilkyReflection, drawMilkyStars, drawVillage } from './originLand'
 import { drawContrails, linerAt, type ContrailPlane } from './sky/contrails'
@@ -370,41 +371,8 @@ export const renderOrigin: Renderer = (ctx, alpha, t, time, cfg) => {
   if (rayA > 0.005) drawRayFan('sky')
 
   // --- Dawn birds — the first hint of flight --------------------------------
-  // A small flock crossing the morning sky as daylight arrives: the boy on
-  // the chessboard fields looking up. Drifts with scroll AND a light breeze.
-  const flock = smoothstep(0.35, 0.6, daylight) * alpha
-  if (flock > 0.01) {
-    ctx.save()
-    ctx.fillStyle = '#1a1626'
-    for (let i = 0; i < 7; i++) {
-      const hx = hash1(200 + i * 17.3)
-      const hy = hash1(300 + i * 9.1)
-      const hf = hash1(400 + i * 5.7)
-      const px = ((0.05 + t * 0.5 + time * 0.006 + hx * 0.22) % 1.15) * w
-      const py = h * (0.16 + hy * 0.14) + Math.sin(time * (0.5 + hf) + hx * TAU) * h * 0.004
-      const s = unit * (0.007 + hf * 0.006)
-      // A few wing beats, then a glide on raised, bent wings.
-      const beating = smoothstep(-0.3, 0.4, Math.sin(time * 0.7 + i * 2.3))
-      const beat = Math.sin(time * (5 + hf * 3) + i * 1.7) * beating
-      const tip = Math.sin(time * (5 + hf * 3) + i * 1.7 - 0.8) * 0.3 * beating
-      const wrist = -s * (0.26 + beat * 0.34)
-      const end = wrist + s * (0.2 - tip)
-      ctx.globalAlpha = flock * (0.5 + hf * 0.4)
-      ctx.beginPath()
-      for (const side of [-1, 1]) {
-        ctx.moveTo(px, py - s * 0.07)
-        ctx.quadraticCurveTo(px + side * s * 0.25, py + wrist * 0.95 - s * 0.04, px + side * s * 0.46, py + wrist)
-        ctx.quadraticCurveTo(px + side * s * 0.8, py + wrist, px + side * s * 1.1, py + end)
-        ctx.quadraticCurveTo(px + side * s * 0.72, py + wrist + s * 0.13, px + side * s * 0.44, py + wrist + s * 0.17)
-        ctx.quadraticCurveTo(px + side * s * 0.2, py + wrist * 0.4 + s * 0.14, px, py + s * 0.1)
-      }
-      ctx.fill()
-      ctx.beginPath()
-      ctx.ellipse(px, py, s * 0.09, s * 0.12, 0, 0, TAU)
-      ctx.fill()
-    }
-    ctx.restore()
-  }
+  // They come from the mountains and pass overhead.
+  drawBirds(ctx, w, h, horizonY, time, smoothstep(0.35, 0.6, daylight) * alpha)
 
   drawFarRange(ctx, w, h, horizonY, time, daylight, morning, alpha)
 
