@@ -12,7 +12,7 @@
 
 import { requestRepaint } from './repaint'
 
-type Bake = { canvas: HTMLCanvasElement; g: CanvasRenderingContext2D; key: string }
+type Bake = { canvas: HTMLCanvasElement; g: CanvasRenderingContext2D; key: string; used: number }
 const bakes = new Map<string, Bake>()
 
 /** A 2D canvas for keeping a picture. `onLost` runs when the browser hands it
@@ -45,6 +45,17 @@ export function releaseBake(id: string): void {
   bake.canvas.width = 0
 }
 
+/** Frees the bakes whose id starts with `prefix` and that nothing has drawn for
+ *  `idle` ms. Each is painted again on its next use. */
+export function releaseUnused(prefix: string, idle: number): void {
+  const since = performance.now() - idle
+  for (const [id, bake] of bakes) {
+    if (bake.used > since || bake.canvas.width === 0 || !id.startsWith(prefix)) continue
+    bake.key = ''
+    bake.canvas.width = 0
+  }
+}
+
 /**
  * The kept picture `id`, `cw` × `ch` device pixels, painted by `paint` (from a
  * clear canvas in its default state) only when `key` or the size changed, or
@@ -64,10 +75,11 @@ export function bakedCanvas(
       fresh.key = ''
     })
     if (!kept) return null
-    const fresh: Bake = { ...kept, key: '' }
+    const fresh: Bake = { ...kept, key: '', used: 0 }
     bakes.set(id, fresh)
     bake = fresh
   }
+  bake.used = performance.now()
   const full = `${key}:${cw}:${ch}`
   if (bake.key !== full) {
     bake.key = full

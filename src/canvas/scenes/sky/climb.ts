@@ -31,7 +31,7 @@ import {
 import { drawAircraft, drawTrail } from './aircraft'
 import { mixSteps } from './cloudArt'
 import {
-  behindCruiseText, behindHud, drawCloudDeck, drawCloudSea, drawClouds, drawFarTowers, drawPuff, toL159At, warmCloudSea,
+  DAY_SEA, behindCruiseText, behindHud, drawCloudDeck, drawCloudSea, drawClouds, drawFarTowers, drawPuff, toL159At, warmCloudSea,
   type Cloud,
 } from './clouds'
 import { bvrPicture, drawCockpitHudSoft } from './hud'
@@ -60,9 +60,6 @@ const HERO_POSE = createClimbPose()
 const RING_POSE = createClimbPose()
 // Drift origin = Ulla's first snap (the parked fade-in frame drifts nothing).
 const HERO_P0 = CLIMB_SEQ.aircraft[0].snaps[0].p
-
-/** The sea's colours, the same as the cruise's: the cut must not show. */
-const SEA = { lit: '#ffffff', shade: '#8ea9c9', haze: '#e4edf6' }
 
 export const renderClimb: Renderer = (ctx, alpha, t, time, cfg) => {
   const { w, h } = cfg
@@ -288,7 +285,7 @@ export const renderClimb: Renderer = (ctx, alpha, t, time, cfg) => {
   }
 
   // ==== ABOVE THE DECK — the cumulus sea ====================================
-  if (sealed) warmCloudSea(ctx, h, SEA)
+  if (sealed) warmCloudSea(ctx, h, DAY_SEA)
   if (above > 0.004 && !sealed) {
     const a = alpha * above
 
@@ -336,7 +333,7 @@ export const renderClimb: Renderer = (ctx, alpha, t, time, cfg) => {
     const toL159 = toL159At(t, m)
     drawFarTowers(ctx, w, h, horizonY, cfg.tRaw ?? t, a)
     drawCloudSea(ctx, {
-      w, h, horizonY, ...SEA,
+      w, h, horizonY, ...DAY_SEA,
       alpha: a, t: cfg.tRaw ?? t, time, sunX, seed: 4, drift: 0.8,
       behind: { text: behindCruiseText(1.5 + (cfg.tRaw ?? t)), hud: behindHud(cfg.tRaw ?? t, m) },
     })

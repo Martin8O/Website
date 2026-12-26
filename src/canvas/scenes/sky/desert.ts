@@ -46,7 +46,7 @@ import {
 // shadow-catcher plane in the 3D layer.)
 import { APACHE, MARK_HALF_R, MI17, PAD_APACHE, PAD_MI17, padScreen, type PadScreen } from '../../../three/bagramMath'
 import { drawAircraft, drawGroundShade, drawParkedAircraft, groundReach } from './aircraft'
-import { drawPuff } from './clouds'
+import { DAY_SEA, drawPuff, warmCloudSea } from './clouds'
 import { sunArc } from './skyMath'
 
 const STRUCT = '#4a3b2c'
@@ -841,6 +841,8 @@ export const renderDesert: Renderer = (ctx, alpha, t, time, cfg) => {
   // (ADR-012); story beats keep the clamped `t`.
   const tr = cfg.tRaw ?? t
   const condense = alpha * alpha * alpha
+  // The cloud sea may have been freed: on the way back it is ready in time.
+  if (tr < 0.35) warmCloudSea(ctx, h, DAY_SEA)
 
   // The base and the perimeter follow scroll alone, so once the scroll rests
   // they are laid down as finished pictures; aircraft, dust and haze stay live.

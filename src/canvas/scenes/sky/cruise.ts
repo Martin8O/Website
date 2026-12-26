@@ -45,7 +45,7 @@ import {
 import { aboveT } from '../../../three/climbMath'
 import { heroLive } from '../../../three/owned3d'
 import { drawAircraft, drawTrail } from './aircraft'
-import { behindCruiseText, behindHud, drawCloudSea, drawFarTowers } from './clouds'
+import { DAY_SEA, behindCruiseText, behindHud, drawCloudSea, drawFarTowers } from './clouds'
 import { bvrPicture, drawCockpitHudSoft } from './hud'
 import { helixPoint, sunArc } from './skyMath'
 
@@ -121,10 +121,7 @@ export const renderCruise: Renderer = (ctx, alpha, t, time, cfg) => {
   // horizon.
   drawFarTowers(ctx, w, h, horizonY, 1 + (cfg.tRaw ?? t), alpha)
   drawCloudSea(ctx, {
-    w, h, horizonY,
-    lit: '#ffffff',
-    shade: '#8ea9c9',
-    haze: '#e4edf6',
+    w, h, horizonY, ...DAY_SEA,
     alpha, t: 1 + (cfg.tRaw ?? t), time, sunX, seed: 4, drift: 0.8,
     behind: { text: behindCruiseText(2.5 + (cfg.tRaw ?? t)), hud: behindHud(1 + (cfg.tRaw ?? t), climbMap) },
   })

@@ -17,6 +17,7 @@ import { beginGlass, commitGlass, getGlassCanvas, resetGlass } from './glass'
 import { canStepDown, canvasDpr, createPace, getResStep, setResStep, tickPace } from './resolution'
 import { getRenderer, prefetchLazyScenes } from './registry'
 import { repaintEpoch } from './repaint'
+import { releaseClouds } from './scenes/sky/cloudArt'
 import { landingShake } from './scenes/sky/skyMath'
 import { buildRuns, resolveSceneFrame, type SceneSlot } from './sceneTimeline'
 import { makeGrainTile } from './toolkit'
@@ -84,6 +85,7 @@ export function CanvasStage({
     let needsPaint = true
     let lastProgress = -1
     let lastEpoch = repaintEpoch()
+    let lastSweep = 0
     let lastRigX = 0
     let lastRigY = 0
 
@@ -369,6 +371,11 @@ export function CanvasStage({
       }
       lastNow = now
       paint(now)
+      // A reduced-motion stage paints on demand: what it shows would look unused.
+      if (!reducedMotion && now - lastSweep > 2000) {
+        lastSweep = now
+        releaseClouds()
+      }
       rafId = requestAnimationFrame(loop)
     }
     const start = () => {

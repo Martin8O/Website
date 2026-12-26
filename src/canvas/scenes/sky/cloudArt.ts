@@ -6,7 +6,7 @@
  */
 
 import cloudsUrl from '../img/clouds.webp'
-import { bakedCanvas } from '../../baked'
+import { bakedCanvas, releaseUnused } from '../../baked'
 import { requestRepaint } from '../../repaint'
 import { hexToRgb, mixHex } from '../../toolkit'
 
@@ -99,6 +99,12 @@ export function cloudSheet(
     },
   )
   return canvas && { canvas, frames, x0, y0, scale }
+}
+
+/** The tinted sheets take tens of megabytes: call now and then to free those of
+ *  the scenes left behind. */
+export function releaseClouds(): void {
+  releaseUnused('cloud-', 15000)
 }
 
 /** `mixHex` in `steps` steps: colours that follow scroll re-tint a sheet only

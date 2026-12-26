@@ -212,11 +212,15 @@ function seaRow(i: number, h: number, density: number, o: SeaColors) {
   return { depth, r, width, shade, dimLit, sunLit, dim, sun }
 }
 
+/** The sea's colours by day, one set for the climb and the cruise: the cut
+ *  between them must not show. */
+export const DAY_SEA: SeaColors = { lit: '#ffffff', shade: '#8ea9c9', haze: '#e4edf6' }
+
 let warmed = 0
 
-/** Tints one row of the sea ahead of its first use. Called on the frames the
- *  white-out covers, so the sea does not have to tint all of them at once in the
- *  frame that breaks out of it. */
+/** Tints one row of the sea ahead of its use: on the frames the climb's white-out
+ *  covers, and in the desert on the way back to the cruise. Otherwise the first
+ *  frame over the sea would have to tint them all. */
 export function warmCloudSea(ctx: CanvasRenderingContext2D, h: number, colors: SeaColors): void {
   seaRow(warmed++ % SEA_ROWS, h, ctx.getTransform().a, colors)
 }
