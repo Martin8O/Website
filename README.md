@@ -25,7 +25,7 @@ Live: **https://svobodamartin.dev**
 > provably failed on the pre-fix code, and `npm run check` had to be green before every
 > commit.
 
-![Military jets chapter — L‑159 above the clouds, with the amber HUD through‑line](docs/assets/hero-fighters.png)
+![Military jets chapter — L‑159 above the clouds, with its head‑up display](docs/assets/hero-fighters.png)
 
 ## Stack
 
@@ -63,7 +63,7 @@ smoothed on the Lenis ticker.
 - **Text / HUD / scale / vignette / cards** are DOM components — the story text stays
   real HTML for SEO and screen readers.
 
-![The final chapter — the Work panel: real projects, live links, and the GitHub takeoff](docs/assets/solo-developer.png)
+![The workshop chapter — real projects floating over a night city, live links, and the GitHub takeoff](docs/assets/solo-developer.png)
 
 ## Accessibility & performance (Done‑criteria, not extras)
 
