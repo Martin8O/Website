@@ -29,7 +29,7 @@
  * carry the mass, not the centre). NOTHING in the scene is a drawn line: no
  * webs, rays or rings — dots and glows only. It BREATHES at meditation pace
  * with a wave travelling round the arms, a heartbeat front rolls through
- * every ~13 s, and it cruises through a fly-through dust cluster. Blooms in
+ * every ~13 s, and it cruises toward a far cluster of dust. Blooms in
  * from a seed across the last scroll stretch (bloomReach/bloomAlpha on
  * `localT`); complete frozen at time 0.
  *
@@ -47,11 +47,13 @@ import {
   drawStars,
   fillVerticalGradient,
   hash1,
+  hexToRgb,
   lerp,
   mixHex,
   rgba,
   smoothstep,
 } from '../toolkit'
+import { bakedCanvas } from '../baked'
 import {
   CONTACT,
   DUST,
@@ -216,6 +218,51 @@ function ensureBake(): void {
   }
 }
 
+/** The galaxy's body under the dots: soft starlight along the arms. One small picture, turned and
+ *  breathed with the dots. Its half-width is `BODY_REACH` × the reach. */
+const BODY_PX = 256
+const BODY_REACH = 1.1
+function galaxyBody(): HTMLCanvasElement | null {
+  return bakedCanvas('contact-body', '', BODY_PX, BODY_PX, (g) => {
+    const img = g.createImageData(BODY_PX, BODY_PX)
+    const px = img.data
+    const wheel = STORY_COLORS.map((c) => hexToRgb(mixHex(c, '#cfd4ff', 0.25)))
+    for (let y = 0, k = 0; y < BODY_PX; y++) {
+      for (let x = 0; x < BODY_PX; x++, k += 4) {
+        const dx = ((x + 0.5) / BODY_PX - 0.5) * 2 * BODY_REACH
+        const dy = ((y + 0.5) / BODY_PX - 0.5) * 2 * BODY_REACH
+        const r = Math.hypot(dx, dy)
+        if (r >= BODY_REACH) continue
+        // Unwind the dots' twist: the angle this point's strand started from.
+        const along = clamp01((r - CONTACT.core) / (1 - CONTACT.core))
+        const base = Math.atan2(dy, dx) - SPIRAL_TWIST * Math.pow(along, SPIRAL_PITCH)
+        const wave = ARMS * (base + ARM_PHASE) + 0.35 * Math.sin(r * 19 + base * 5) + 0.2 * Math.sin(r * 37 - base * 9)
+        const arm = Math.pow(0.5 + 0.5 * Math.cos(wave), 1.6)
+        const fall = (1 - smoothstep(0.45, 1.05, r)) * (0.35 + 0.65 * smoothstep(0.02, 0.35, r))
+        const light = fall * (0.1 + 0.9 * arm)
+        const { seg, t } = storyMix(base)
+        const a = wheel[seg]
+        const b = wheel[(seg + 1) % STORY_SEGMENTS]
+        px[k] = lerp(a.r, b.r, t)
+        px[k + 1] = lerp(a.g, b.g, t)
+        px[k + 2] = lerp(a.b, b.b, t)
+        px[k + 3] = 0.24 * light * 255
+      }
+    }
+    g.putImageData(img, 0, 0)
+  })
+}
+
+/** Far galaxies: a handful of tiny tilted smudges between the stars. */
+const FAR_GALAXIES = [
+  { x: 0.075, y: 0.11, r: 0.013, tilt: 0.6, flat: 0.34, col: '#ffe3bd' },
+  { x: 0.43, y: 0.075, r: 0.009, tilt: -0.9, flat: 0.5, col: '#cfdcff' },
+  { x: 0.9, y: 0.74, r: 0.014, tilt: -0.35, flat: 0.36, col: '#ffd9c2' },
+  { x: 0.955, y: 0.2, r: 0.008, tilt: 1.1, flat: 0.45, col: '#ffe9d2' },
+  { x: 0.7, y: 0.955, r: 0.009, tilt: -0.6, flat: 0.3, col: '#cfe0ff' },
+  { x: 0.31, y: 0.93, r: 0.01, tilt: 0.2, flat: 0.42, col: '#d9ccff' },
+] as const
+
 export const renderContact: Renderer = (ctx, alpha, t, time, cfg) => {
   if (alpha <= 0.002) return
   const { w, h } = cfg
@@ -290,6 +337,17 @@ export const renderContact: Renderer = (ctx, alpha, t, time, cfg) => {
     time, twinkle: 0.35, color: '#cfe0ff', xShift: time * 0.0034, yShift: time * 0.001,
   })
 
+  for (const far of FAR_GALAXIES) {
+    const r = far.r * Math.min(w, h) * 1.6
+    ctx.save()
+    ctx.translate(far.x * w, far.y * h)
+    ctx.rotate(far.tilt)
+    ctx.scale(1, far.flat)
+    drawGlow(ctx, 0, 0, r, far.col, alpha * 0.34)
+    drawGlow(ctx, 0, 0, r * 0.35, '#ffffff', alpha * 0.3)
+    ctx.restore()
+  }
+
   const bloomA = bloomAlpha(t)
   const bloomR = bloomReach(t)
   const B = breath(time)
@@ -312,52 +370,31 @@ export const renderContact: Renderer = (ctx, alpha, t, time, cfg) => {
   const R = Math.min(w, h) * 0.85
 
   // --- The star cluster the finale cruises through -------------------------
-  // Full-screen depth dust on a slow approach: far motes are pinpricks, near
-  // ones swell, streak radially and slip past the frame edge. Drawn in two
-  // passes — the far half behind the bloom, the near half in front — so the
-  // whole screen has depth, not just a centred object. Tied to `alpha`
-  // (not the bloom), so the flight is on the moment the scene owns pixels.
-  const drawDust = (near: boolean) => {
-    ctx.save()
-    for (let i = 0; i < DUST.count; i++) {
-      const mote = dust(i, time)
-      if (mote.z < 0.35 !== near) continue
-      const persp = 0.22 + mote.z * 1.1
-      const sx = cx + (mote.ux * w * 0.62) / persp
-      const sy = cy + (mote.uy * h * 0.62) / persp
-      if (sx < -20 || sx > w + 20 || sy < -20 || sy > h + 20) continue
-      // Born dim at the far plane, gone right before the camera.
-      const fade = smoothstep(1, 0.92, mote.z) * Math.min(1, mote.z / 0.07)
-      const a = alpha * (0.22 + (1 - mote.z) * 0.55) * fade * (0.5 + 0.5 * mote.jit)
-      if (a <= 0.008) continue
-      const col =
-        mote.tint > 0.78
-          ? mixHex(STORY_COLORS[Math.floor(mote.tint * 40) % STORY_COLORS.length], '#ffffff', 0.35)
-          : mote.tint > 0.4
-            ? '#dfe8ff'
-            : '#aab8dd'
-      const size = (0.7 + (1 - mote.z) * 2.2) * (0.6 + 0.4 * mote.jit)
-      ctx.globalAlpha = Math.min(1, a)
-      const streak = (1 - mote.z) ** 2 * 12
-      if (streak > 2) {
-        // Near motes elongate away from the flight axis — passing by.
-        const ddx = sx - cx
-        const ddy = sy - cy
-        const dl = Math.hypot(ddx, ddy) || 1
-        ctx.strokeStyle = col
-        ctx.lineWidth = Math.min(2, size * 0.7)
-        ctx.beginPath()
-        ctx.moveTo(sx, sy)
-        ctx.lineTo(sx + (ddx / dl) * streak, sy + (ddy / dl) * streak)
-        ctx.stroke()
-      } else {
-        ctx.fillStyle = col
-        ctx.fillRect(sx, sy, size, size)
-      }
-    }
-    ctx.restore()
+  // Full-screen depth dust on a slow approach, tied to `alpha` (not the bloom),
+  // so the flight is on the moment the scene owns pixels. Only its far part is
+  // shown: nearer motes would race past as dashes.
+  ctx.save()
+  for (let i = 0; i < DUST.count; i++) {
+    const mote = dust(i, time)
+    // Born dim at the far plane, gone before it comes near.
+    const fade = smoothstep(1, 0.92, mote.z) * smoothstep(0.6, 0.74, mote.z)
+    const a = alpha * (0.22 + (1 - mote.z) * 0.55) * fade * (0.5 + 0.5 * mote.jit)
+    if (a <= 0.008) continue
+    const persp = 0.22 + mote.z * 1.1
+    const sx = cx + (mote.ux * w * 0.62) / persp
+    const sy = cy + (mote.uy * h * 0.62) / persp
+    if (sx < -20 || sx > w + 20 || sy < -20 || sy > h + 20) continue
+    ctx.fillStyle =
+      mote.tint > 0.78
+        ? mixHex(STORY_COLORS[Math.floor(mote.tint * 40) % STORY_COLORS.length], '#ffffff', 0.35)
+        : mote.tint > 0.4
+          ? '#dfe8ff'
+          : '#aab8dd'
+    const size = (0.7 + (1 - mote.z) * 2.2) * (0.6 + 0.4 * mote.jit)
+    ctx.globalAlpha = Math.min(1, a)
+    ctx.fillRect(sx, sy, size, size)
   }
-  drawDust(false)
+  ctx.restore()
 
   // --- Memory suns: the story's colours scattered over the whole frame ----
   // Slowly adrift, twinkling. NO lines of any kind (rev7 — Martin): the
@@ -410,6 +447,17 @@ export const renderContact: Renderer = (ctx, alpha, t, time, cfg) => {
   const beatHi = pulseFront + 0.4
   const beatGain = 1.7 * pl.a
   const AF = alpha * bloomA
+  const body = galaxyBody()
+  if (body) {
+    const half = R * (0.74 + 0.32 * (0.62 * B + 0.19)) * bloomR * 0.95 * BODY_REACH
+    ctx.save()
+    ctx.translate(cx, cy)
+    ctx.scale(KX, KY)
+    ctx.rotate(rot)
+    ctx.globalAlpha = AF * (0.75 + 0.25 * B)
+    ctx.drawImage(body, -half, -half, half * 2, half * 2)
+    ctx.restore()
+  }
   ctx.save()
   for (let i = 0; i < n; i++) {
     const fi = i * FIL_STRIDE
@@ -464,14 +512,15 @@ export const renderContact: Renderer = (ctx, alpha, t, time, cfg) => {
           ? 1 + beatGain * Math.exp(-(((u - pulseFront) / 0.07) ** 2))
           : 1
       const a = AFB * g * breathGlow * beat * dbk[k + 5]
-      if (a <= 0.006) continue
+      if (a <= 0.014) continue
       const size = 0.8 + g * 1.3
       ctx.globalAlpha = Math.min(1, a)
       ctx.fillRect(x, y, size, size)
       // Soft haze double for a sparse subset — the fur's blur.
       if (((i + j) & 3) === 0) {
-        ctx.globalAlpha = Math.min(1, a * 0.3)
-        ctx.fillRect(x - size, y - size, size * 3, size * 3)
+        // Small enough not to read as a square; the arms' light does the rest.
+        ctx.globalAlpha = Math.min(1, a * 0.26)
+        ctx.fillRect(x - size * 0.6, y - size * 0.6, size * 2.2, size * 2.2)
       }
       // Rare cross-shaped sparkles on bright strands — small magic.
       if (sparkleFil && spk[i * m + j] === 1) {
@@ -501,9 +550,6 @@ export const renderContact: Renderer = (ctx, alpha, t, time, cfg) => {
   }
   ctx.restore()
 
-  // Near half of the cluster passes in FRONT of the bloom — real depth.
-  drawDust(true)
-
   // --- The nucleus: the amber through-line, QUIET at the heart (rev7 — the
   // arms carry the light now). Warm-white, not raw amber — a low-alpha
   // amber on black muddies to brown.
@@ -513,9 +559,9 @@ export const renderContact: Renderer = (ctx, alpha, t, time, cfg) => {
     cy,
     R * 0.18 * bloomR * (0.85 + 0.3 * B),
     mixHex(EMBER, '#fff6e0', 0.5),
-    alpha * bloomA * (0.05 + 0.035 * B),
+    alpha * bloomA * (0.12 + 0.05 * B),
   )
   // A small warm weld at dead centre — the strands converge around it and
   // the last few pixels must glow, not read as a pinhole.
-  drawGlow(ctx, cx, cy, R * 0.035 * bloomR, '#fff2d8', alpha * bloomA * (0.16 + 0.08 * B))
+  drawGlow(ctx, cx, cy, R * 0.045 * bloomR, '#fff2d8', alpha * bloomA * (0.36 + 0.12 * B))
 }

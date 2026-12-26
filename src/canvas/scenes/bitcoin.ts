@@ -127,6 +127,8 @@ for (let iz = 0; iz < NZ; iz++) {
   ROW_COLOR.push(mixHex(WIRE_LO, WIRE_HI, 0.18 + Math.min(0.6, (sum / NX) * 2.6)))
 }
 const COL_COLOR = mixHex(WIRE_LO, WIRE_HI, 0.42)
+/** Valley mist lies in front of this row, behind the nearer ones. */
+const MIST_ROW = Math.round(NZ * 0.42)
 /** Peers' resting height on the terrain. */
 const NODE_H = Float64Array.from(NODES, (n) => terrainHeight(n.x, n.z) + 0.012)
 
@@ -261,20 +263,82 @@ const SYa = new Float64Array(NV)
 const SBa = new Float64Array(NV)
 const SRa = new Float64Array(NV)
 
-/** Strokes one mesh segment between two projected vertices. The mesh is drawn
+/** Strokes the visible part of one mesh segment. The mesh is drawn
  *  segment by segment ON PURPOSE, not as one polyline per row: a GPU canvas
  *  draws a lone straight line as a simple quad and batches thousands of them,
  *  while a long antialiased polyline is among the slowest things it can be
  *  given (measured on integrated graphics at high density: the same mesh as
  *  polylines held the whole chapter near 20 fps). The terrain reaches well
  *  past the frame, so segments wholly outside `w` × `h` are skipped. */
-function strokeSegment(ctx: CanvasRenderingContext2D, i: number, j: number, w: number, h: number): void {
+function strokeSeen(ctx: CanvasRenderingContext2D, i: number, j: number, w: number, h: number): void {
+  if (SRa[i] < 0.5 || SRa[j] < 0.5) return
   if (Math.max(SXa[i], SXa[j]) < -2 || Math.min(SXa[i], SXa[j]) > w + 2) return
   if (Math.max(SYa[i], SYa[j]) < -2 || Math.min(SYa[i], SYa[j]) > h + 2) return
+  const a = CLEAR[i]
+  const b = CLEAR[j]
+  if (a < 0 && b < 0) return
+  // One end behind a ridge: the line runs up to it.
+  const from = a < 0 ? a / (a - b) : 0
+  const to = b < 0 ? a / (a - b) : 1
   ctx.beginPath()
-  ctx.moveTo(SXa[i], SYa[i])
-  ctx.lineTo(SXa[j], SYa[j])
+  ctx.moveTo(lerp(SXa[i], SXa[j], from), lerp(SYa[i], SYa[j], from))
+  ctx.lineTo(lerp(SXa[i], SXa[j], to), lerp(SYa[i], SYa[j], to))
   ctx.stroke()
+}
+
+/** The skyline of the ground seen so far, near to far: the highest screen y per
+ *  `BIN` px across the frame. */
+const BIN = 3
+let skyline = new Float32Array(0)
+/** How far a vertex stands above the nearer ground, px (negative = hidden). */
+const CLEAR = new Float32Array(NV)
+
+/** Walks the rows near to far, marks what each can show above the ground
+ *  before it, and leaves the skyline of the whole terrain. Hidden lines are
+ *  then never stroked: it looks solid and costs less than the open mesh. */
+function traceSkyline(w: number, h: number): void {
+  const bins = Math.ceil(w / BIN) + 1
+  if (skyline.length !== bins) skyline = new Float32Array(bins)
+  skyline.fill(h)
+  for (let iz = 0; iz < NZ; iz++) {
+    const row = iz * NX
+    for (let i = row; i < row + NX; i++) {
+      const b = Math.round(SXa[i] / BIN)
+      CLEAR[i] = b < 0 || b >= bins ? 1 : skyline[b] + 0.75 - SYa[i]
+    }
+    for (let i = row; i < row + NX - 1; i++) {
+      if (SRa[i] < 0.5 || SRa[i + 1] < 0.5) continue
+      const x0 = SXa[i] / BIN
+      const x1 = SXa[i + 1] / BIN
+      if (x1 <= x0) continue
+      const slope = (SYa[i + 1] - SYa[i]) / (x1 - x0)
+      for (let b = Math.max(0, Math.ceil(x0)); b <= x1 && b < bins; b++) {
+        const y = SYa[i] + slope * (b - x0)
+        if (y < skyline[b]) skyline[b] = y
+      }
+    }
+  }
+}
+
+/** The ground at rest on screen: a passing wave or the cursor lifts the terrain,
+ *  but must not switch the peers standing on it on and off. */
+const RXa = new Float64Array(NV)
+const RYa = new Float64Array(NV)
+
+/** Whether nearer ground stands in front of a point of the terrain at depth
+ *  `z` seen at (sx, sy): 1 in the open, falling to 0 behind a ridge. */
+function inOpen(z: number, sx: number, sy: number, unit: number): number {
+  const izNear = Math.floor(((z - GRID.z0) / (GRID.z1 - GRID.z0)) * (NZ - 1)) - 1
+  let cover = 0
+  for (let iz = izNear; iz >= 0; iz -= 2) {
+    const row = iz * NX
+    // Within a row the screen x grows evenly enough to guess the column.
+    const at = ((sx - RXa[row]) / (RXa[row + NX - 1] - RXa[row])) * (NX - 1)
+    if (!(at > 0 && at < NX - 1)) continue
+    const col = Math.floor(at)
+    cover = Math.max(cover, sy - lerp(RYa[row + col], RYa[row + col + 1], at - col))
+  }
+  return 1 - smoothstep(0, unit * 0.012, cover)
 }
 const NSX = new Float64Array(NODES.length)
 const NSY = new Float64Array(NODES.length)
@@ -325,6 +389,7 @@ function getRainAtlas(): HTMLCanvasElement | null {
 let mapCache: HTMLCanvasElement | null = null
 let mapCacheKey = ''
 function getMapLayer(
+  density: number,
   mapW: number,
   cellW: number,
   cellH: number,
@@ -332,13 +397,15 @@ function getMapLayer(
   fadeY1: number,
 ): HTMLCanvasElement | null {
   if (typeof document === 'undefined') return null
-  const key = `${mapW.toFixed(1)}:${cellH.toFixed(2)}:${fadeY0.toFixed(1)}`
+  const key = `${density}:${mapW.toFixed(1)}:${cellH.toFixed(2)}:${fadeY0.toFixed(1)}`
   if (mapCache && mapCacheKey === key) return mapCache
   const c = document.createElement('canvas')
-  c.width = Math.max(1, Math.ceil(mapW))
-  c.height = Math.max(1, Math.ceil(Math.min(cellH * WORLD_ROWS, fadeY1)))
+  // Device pixels: at one per CSS px the dots smear on a dense display.
+  c.width = Math.max(1, Math.ceil(mapW * density))
+  c.height = Math.max(1, Math.ceil(Math.min(cellH * WORLD_ROWS, fadeY1) * density))
   const g = c.getContext('2d')
   if (!g) return null
+  g.scale(density, density)
   g.fillStyle = MAP_DOT
   const dot = Math.max(1, cellW * 0.42)
   for (let k = 0; k < MAP_DOTS.length; k++) {
@@ -354,7 +421,7 @@ function getMapLayer(
   return c
 }
 
-/** Strokes a quadratic curve as short straight segments (see strokeSegment). */
+/** Strokes a quadratic curve as short straight segments (see strokeSeen). */
 function strokeCurve(
   ctx: CanvasRenderingContext2D,
   ax: number,
@@ -500,13 +567,14 @@ export const renderBitcoin: Renderer = (ctx, alpha, t, time, cfg) => {
     ctx.save()
     // The static continents come from the baked layer (its fade, too, is
     // keyed to the pointer-free horizon)…
-    const layer = getMapLayer(mapW, cellW, cellH, baseHorizon - h * 0.12 - my0, baseHorizon - h * 0.02 - my0)
+    const density = ctx.getTransform().a
+    const layer = getMapLayer(density, mapW, cellW, cellH, baseHorizon - h * 0.12 - my0, baseHorizon - h * 0.02 - my0)
     // The planet BREATHES — a slow, visible swell in the continents'
     // brightness, on its own clock, never on scroll (rev14).
     const mapBreath = 0.8 + 0.2 * Math.sin(time * 1.25)
     if (layer) {
       ctx.globalAlpha = mapA * mapBreath
-      ctx.drawImage(layer, mx0, my0)
+      ctx.drawImage(layer, mx0, my0, layer.width / density, layer.height / density)
     }
     // …and a sparse subset shimmers live on top, so the matrix sparkles.
     ctx.fillStyle = MAP_DOT
@@ -648,17 +716,19 @@ export const renderBitcoin: Renderer = (ctx, alpha, t, time, cfg) => {
       const cxw = CITY_XS[ci]
       const base = proj(cxw, terrainHeight(cxw, 0.985), 0.985)
       const bX = toX(base)
-      const bY = toY(base)
       const ss = base.s * scale
+      // On a rise behind the ridge, which hides their feet.
+      const bY = toY(base) - ss * 0.055
       const cityA = alpha * mapOn * 0.85
       // The haze of the city's own light.
       drawGlow(ctx, bX, bY - ss * 0.05, ss * 0.34, WIRE_HI, cityA * 0.05)
-      let off = -0.3
-      for (let b = 0; b < 15; b++) {
+      let off = -0.17
+      for (let b = 0; b < 9; b++) {
         const hb = hash1(800 + ci * 100 + b * 7.9)
         const hw = hash1(810 + ci * 100 + b * 5.3)
         const bw = 0.022 + 0.034 * hw
-        const bh = 0.045 + 0.125 * hb * hb
+        // Tallest in the middle of the gap.
+        const bh = (0.06 + 0.12 * hb) * (1 - 0.45 * Math.abs(b - 4) / 4)
         const x0 = bX + off * ss
         const y0 = bY - bh * ss
         const wpx = bw * ss
@@ -723,6 +793,14 @@ export const renderBitcoin: Renderer = (ctx, alpha, t, time, cfg) => {
     const p = proj(GXa[i], y, GZa[i])
     let sx = toX(p)
     let sy = toY(p)
+    if (y === GHa[i]) {
+      RXa[i] = sx
+      RYa[i] = sy
+    } else {
+      const rest = projB(GXa[i], GHa[i], GZa[i])
+      RXa[i] = toX(rest)
+      RYa[i] = toY(rest)
+    }
     if (pa > 0.02) {
       const bump = cursorBoost(Math.hypot(sx - px, sy - py), bumpR) * pa
       if (bump > 0.015) {
@@ -738,40 +816,71 @@ export const renderBitcoin: Renderer = (ctx, alpha, t, time, cfg) => {
     SRa[i] = traced ? 1 : traceReveal(GDa[i], t)
   }
 
-  // Rows (constant z): the main relief lines, tinted by their own relief.
+  // The ground: one dark glass shape under the skyline. The mountains read as
+  // bodies, and the continents behind still shimmer through them.
+  traceSkyline(w, h)
+  const landA = alpha * smoothstep(BTC.traceT0, TRACE_DONE, t)
+  const groundA = landA * 0.14
+  if (groundA > 0.01) {
+    const ground = ctx.createLinearGradient(0, horizonY - unit * 0.2, 0, h)
+    ground.addColorStop(0, '#0d2238')
+    ground.addColorStop(0.45, '#0a1830')
+    ground.addColorStop(1, SKY_LOW)
+    ctx.save()
+    ctx.globalAlpha = groundA
+    ctx.fillStyle = ground
+    // In narrow upright strips, for the reason given at strokeSeen: one shape
+    // this wide and jagged is slow to fill, simple ones are not. Their sides
+    // stand on device pixels, so they meet without a seam.
+    const snap = ctx.getTransform().a
+    for (let k = 0; k + 1 < skyline.length; k += 2) {
+      const last = Math.min(k + 2, skyline.length - 1)
+      if (skyline[k] >= h && skyline[last] >= h) continue
+      const x0 = Math.round(k * BIN * snap) / snap
+      const x1 = Math.round(last * BIN * snap) / snap
+      ctx.beginPath()
+      ctx.moveTo(x0, skyline[k])
+      ctx.lineTo(x1, skyline[last])
+      ctx.lineTo(x1, h)
+      ctx.lineTo(x0, h)
+      ctx.closePath()
+      ctx.fill()
+    }
+    ctx.restore()
+  }
+
   ctx.save()
-  ctx.lineWidth = 0.8
-  for (let iz = 0; iz < NZ; iz++) {
-    const zRow = GZa[iz * NX]
-    const rowA = alpha * (0.2 + 0.3 * (1 - zRow * 0.6))
-    if (rowA <= 0.01) continue
+  for (let iz = NZ - 1; iz >= 0; iz--) {
+    if (iz === MIST_ROW) {
+      // Mist in the valleys: over the far lines, under the near ones.
+      ctx.save()
+      ctx.globalAlpha = 1
+      ctx.translate(cx, horizonY + unit * 0.07)
+      ctx.scale(3.4, 0.55)
+      drawGlow(ctx, 0, 0, unit * 0.3, '#3f86b8', landA * glow * 0.1)
+      ctx.restore()
+    }
+    const row = iz * NX
+    if (iz < NZ - 1) {
+      // Columns (constant x): quieter cross-hatch that completes the mesh.
+      ctx.lineWidth = 0.8
+      ctx.strokeStyle = COL_COLOR
+      ctx.globalAlpha = alpha * 0.22
+      for (let i = row; i < row + NX; i++) if (CLEAR[i + NX] >= 0) strokeSeen(ctx, i, i + NX, w, h)
+    }
+    // Rows (constant z): the main relief lines, tinted by their own relief.
+    ctx.lineWidth = 0.8
     ctx.strokeStyle = ROW_COLOR[iz]
-    ctx.globalAlpha = rowA
-    for (let ix = 0; ix < NX - 1; ix++) {
-      const i = iz * NX + ix
-      if (Math.min(SRa[i], SRa[i + 1]) >= 0.5) strokeSegment(ctx, i, i + 1, w, h)
-    }
-  }
-  // Columns (constant x): quieter cross-hatch that completes the mesh.
-  ctx.strokeStyle = COL_COLOR
-  ctx.lineWidth = 0.8
-  for (let ix = 0; ix < NX; ix += 1) {
-    ctx.globalAlpha = alpha * 0.22
-    for (let iz = 0; iz < NZ - 1; iz++) {
-      const i = iz * NX + ix
-      if (Math.min(SRa[i], SRa[i + NX]) >= 0.5) strokeSegment(ctx, i, i + NX, w, h)
-    }
-  }
-  // Excited segments (wave band + cursor swell) re-drawn bright on top.
-  ctx.lineWidth = 1
-  for (let iz = 0; iz < NZ; iz++) {
-    for (let ix = 0; ix < NX - 1; ix++) {
-      const i = iz * NX + ix
+    ctx.globalAlpha = alpha * (0.34 + 0.24 * (1 - GZa[row] * 0.6))
+    for (let i = row; i < row + NX - 1; i++) strokeSeen(ctx, i, i + 1, w, h)
+    // Excited segments (wave band + cursor swell) re-drawn bright on top.
+    ctx.lineWidth = 1
+    for (let i = row; i < row + NX - 1; i++) {
       const b = (SBa[i] + SBa[i + 1]) * 0.5
-      if (b <= 0.05 || Math.min(SRa[i], SRa[i + 1]) < 0.5) continue
+      if (b <= 0.05) continue
       ctx.globalAlpha = Math.min(0.9, b) * 0.7 * alpha
       ctx.strokeStyle = mixHex(WIRE_HI, '#ffffff', Math.min(1, b) * 0.35)
-      strokeSegment(ctx, i, i + 1, w, h)
+      strokeSeen(ctx, i, i + 1, w, h)
     }
   }
   // The drawing frontier while the world traces itself in.
@@ -904,6 +1013,10 @@ export const renderBitcoin: Renderer = (ctx, alpha, t, time, cfg) => {
     NSS[i] = p.s
     NSB[i] = boost
     NLIT[i] = nodeLit(n.dist, t)
+    if (NLIT[i] > 0) {
+      const rest = projB(n.x, NODE_H[i], n.z)
+      NLIT[i] *= inOpen(n.z, toX(rest), toY(rest), unit)
+    }
   }
 
   // Edges + travelling light pulses.
@@ -915,12 +1028,13 @@ export const renderBitcoin: Renderer = (ctx, alpha, t, time, cfg) => {
     if (lit <= 0.02) continue
     const fog = 0.9 - 0.35 * ((NODES[ia].z + NODES[ib].z) * 0.5)
     ctx.strokeStyle = EDGE_COLOR
-    ctx.globalAlpha = alpha * (0.13 + 0.2 * lit) * fog
+    ctx.globalAlpha = alpha * (0.13 + 0.2 * lit) * fog * smoothstep(0.02, 0.25, lit)
     ctx.beginPath()
     ctx.moveTo(NSX[ia], NSY[ia])
     ctx.lineTo(NSX[ib], NSY[ib])
     ctx.stroke()
-    if (lit > 0.5) {
+    const pulseOn = smoothstep(0.3, 0.6, lit)
+    if (pulseOn > 0) {
       // Constant WORLD speed regardless of edge length (rev14; retuned rev16).
       const ph = (((hash1(e * 3.7 + 0.4) + time * (0.3 / Math.max(0.3, EDGES[e].len))) % 1) + 1) % 1
       const dir = hash1(e * 11.3 + 5.5) > 0.5
@@ -928,7 +1042,7 @@ export const renderBitcoin: Renderer = (ctx, alpha, t, time, cfg) => {
       const lx = lerp(NSX[ia], NSX[ib], u)
       const ly = lerp(NSY[ia], NSY[ib], u)
       const blink = 0.5 + 0.5 * Math.sin(time * 0.7 + e * 1.7)
-      const aP = alpha * lit * glow * (0.22 + 0.45 * blink) * fog
+      const aP = alpha * lit * pulseOn * glow * (0.22 + 0.45 * blink) * fog
       if (aP > 0.02) {
         const rr = 2 + 1.4 * NSS[ia]
         ctx.fillStyle = rgba(GOLD, aP)
@@ -1086,13 +1200,14 @@ export const renderBitcoin: Renderer = (ctx, alpha, t, time, cfg) => {
     ctx.save()
     ctx.lineWidth = 1
     for (let i = 0; i < NODES.length; i++) {
-      if (NLIT[i] < 0.5) continue
+      const linkOn = smoothstep(0.3, 0.6, NLIT[i])
+      if (linkOn <= 0) continue
       const d = Math.hypot(NSX[i] - px, NSY[i] - py)
       if (d >= reach) continue
       // A soft orange, a touch heavier than the mesh — the visitor's links
       // must read at a glance (rev11).
       ctx.lineWidth = 1.7
-      ctx.strokeStyle = rgba('#ffbe78', (1 - d / reach) * 0.6 * pa * alpha)
+      ctx.strokeStyle = rgba('#ffbe78', (1 - d / reach) * 0.6 * linkOn * pa * alpha)
       ctx.beginPath()
       ctx.moveTo(NSX[i], NSY[i])
       ctx.lineTo(px, py)

@@ -541,7 +541,12 @@
    fewer lines, so the 08 card clears the GitHub dashboard below it. */
 .compact .body {
   line-height: 1.5;
-  max-width: 48ch;
+  max-width: 30em; /* 48ch in Inter; in em for the reason given at .body */
+}
+
+/* Its short paragraphs end on a single stray word at that width. */
+:global(#contact-now) .body {
+  max-width: 24em;
 }
 
 /* Muted nudge under the CTA (the contact chapter's "three lines is enough"). */

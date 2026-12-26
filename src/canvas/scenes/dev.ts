@@ -41,7 +41,9 @@ import { bakedCanvas, drawBaked } from '../baked'
 import { loadSceneImage } from '../repaint'
 import {
   TAU,
+  beginSoftLayer,
   clamp01,
+  commitSoftLayer,
   drawGlow,
   drawStars,
   fillVerticalGradient,
@@ -388,7 +390,7 @@ function getAnim(key: string): HTMLImageElement | null {
 
 // The vast soft gradients are the most expensive fills — bake once per
 // viewport. Layer `a` breathes with `neb`, layer `b` in counter-phase; the
-// galaxy band and the ringed planet are static sky furniture in `a`.
+// galaxy band is static sky furniture in `a`.
 let nebCache: { key: string; a: HTMLCanvasElement; b: HTMLCanvasElement } | null = null
 function getNebulaLayers(w: number, h: number, horizonY: number, unit: number) {
   if (typeof document === 'undefined') return null
@@ -433,30 +435,60 @@ function getNebulaLayers(w: number, h: number, horizonY: number, unit: number) {
     ga.fillRect(bx, by, r, r)
   }
   ga.restore()
-  // A dim ringed planet, high right.
-  const px2 = w * 0.87
-  const py2 = horizonY * 0.2
-  const pr = unit * 0.03
-  ga.save()
-  ga.fillStyle = mixHex(NIGHT_MID, ICE, 0.14)
-  ga.beginPath()
-  ga.arc(px2, py2, pr, 0, TAU)
-  ga.fill()
-  ga.strokeStyle = rgba(ICE, 0.4)
-  ga.lineWidth = 1.4
-  ga.beginPath()
-  // Guard the inset ring: on a not-yet-laid-out (≈1px) canvas `unit` collapses
-  // to ~1, so `pr - 0.7` would go negative and `arc()` throws (IndexSizeError).
-  ga.arc(px2, py2, Math.max(0, pr - 0.7), TAU * 0.52, TAU * 0.9)
-  ga.stroke()
-  ga.strokeStyle = rgba(ICE, 0.24)
-  ga.lineWidth = 1.1
-  ga.beginPath()
-  ga.ellipse(px2, py2, pr * 1.9, pr * 0.5, -0.42, 0, TAU)
-  ga.stroke()
-  ga.restore()
   nebCache = { key, a, b }
   return nebCache
+}
+
+/** The ringed planet, high right: lit from the lower left, where the city and
+ *  its core shine, with cloud bands and its shadow lying across the rings. */
+function drawPlanet(ctx: CanvasRenderingContext2D, w: number, horizonY: number, unit: number, alpha: number): void {
+  const r = unit * 0.032
+  // On a canvas not laid out yet (about 1 px) there is nothing to draw.
+  if (r < 2) return
+  const x = w * 0.87
+  const y = horizonY * 0.2
+  const reach = r * 2.4
+  drawBaked(ctx, 'dev-planet', '', x - reach, y - reach, reach * 2, reach * 2, alpha, (g) => {
+    g.save()
+    g.translate(x, y)
+    g.rotate(-0.42)
+    const rings = (from: number, to: number) => {
+      for (const [k, a, width] of [[1.45, 0.22, 0.1], [1.66, 0.36, 0.17], [1.9, 0.26, 0.12], [2.08, 0.14, 0.05]] as const) {
+        g.strokeStyle = rgba(mixHex(ICE, '#d9b8ff', (k - 1.4) * 1.1), a)
+        g.lineWidth = r * width
+        g.beginPath()
+        g.ellipse(0, 0, r * k, r * k * 0.24, 0, from, to)
+        g.stroke()
+      }
+    }
+    rings(Math.PI, TAU)
+    g.save()
+    g.beginPath()
+    g.arc(0, 0, r, 0, TAU)
+    g.clip()
+    g.fillStyle = '#33406f'
+    g.fillRect(-r, -r, r * 2, r * 2)
+    for (let i = 0; i < 9; i++) {
+      g.fillStyle = rgba(i % 2 ? '#8f7fc4' : '#5b86b8', 0.18 + 0.3 * hash1(i * 4.7))
+      g.fillRect(-r, r * (-1 + i * 0.23 + 0.06 * hash1(i * 9.1)), r * 2, r * (0.07 + 0.1 * hash1(i * 2.3)))
+    }
+    // The rings' shadow on the clouds, then night taking the far side.
+    g.strokeStyle = 'rgba(4,4,16,0.5)'
+    g.lineWidth = r * 0.12
+    g.beginPath()
+    g.ellipse(0, -r * 0.12, r * 1.6, r * 0.36, 0, 0, Math.PI)
+    g.stroke()
+    const night = g.createRadialGradient(-r * 0.55, r * 0.5, r * 0.2, -r * 0.3, r * 0.3, r * 1.75)
+    night.addColorStop(0, 'rgba(190,212,250,0.26)')
+    night.addColorStop(0.3, 'rgba(150,170,230,0.05)')
+    night.addColorStop(0.62, 'rgba(7,6,20,0.72)')
+    night.addColorStop(1, 'rgba(7,6,20,0.96)')
+    g.fillStyle = night
+    g.fillRect(-r, -r, r * 2, r * 2)
+    g.restore()
+    rings(0, Math.PI)
+    g.restore()
+  })
 }
 
 /** The singularity's bloom (nested glows + the horizontal flare), baked
@@ -491,22 +523,33 @@ let cityCache: {
   layers: HTMLCanvasElement[]
   /** Per layer: the box holding its non-transparent pixels (opaqueBounds). */
   boxes: PixelRect[]
+  density: number
+  /** Per layer: its pixels per CSS px. */
+  scales: number[]
   pad: number
   ch: number
 } | null = null
-function getCityLayers(w: number, unit: number) {
+/** The rows from here on stand near enough to be kept at the screen's density. */
+const SHARP_ROW = 4
+function getCityLayers(w: number, unit: number, density: number) {
   if (typeof document === 'undefined') return null
   const key = `${w.toFixed(0)}:${unit.toFixed(0)}`
-  if (cityCache && cityCache.key === key) return cityCache
+  // A picture kept at a higher density serves a lower one too, so the adaptive
+  // resolution never repaints the city.
+  if (cityCache && cityCache.key === key && cityCache.density >= density) return cityCache
   const pad = Math.ceil(unit * 0.06)
   const ch = Math.ceil(unit * 0.58)
   const layers: HTMLCanvasElement[] = []
+  const scales: number[] = []
   for (let row = 0; row < N_ROWS; row++) {
     const c = document.createElement('canvas')
-    c.width = Math.ceil(w) + pad * 2
-    c.height = ch
+    const scale = row >= SHARP_ROW ? Math.max(1, density) : 1
+    c.width = Math.ceil((Math.ceil(w) + pad * 2) * scale)
+    c.height = Math.ceil(ch * scale)
     const g = c.getContext('2d')
     if (!g) return null
+    g.scale(scale, scale)
+    scales.push(scale)
     const rowTowers = TOWERS.filter((t) => t.row === row)
     for (const t of rowTowers) {
       const { bw, bh, fw, cols, rows, sx, sy } = towerGrid(t, unit)
@@ -732,7 +775,7 @@ function getCityLayers(w: number, unit: number) {
     }
     layers.push(c)
   }
-  cityCache = { key, layers, boxes: layers.map((l) => opaqueBounds(l)), pad, ch }
+  cityCache = { key, density, layers, boxes: layers.map((l) => opaqueBounds(l)), scales, pad, ch }
   return cityCache
 }
 
@@ -741,10 +784,10 @@ function getCityLayers(w: number, unit: number) {
  *  calls this from idle time after mount/resize, so entering the chapter
  *  never pays the bake inside a scroll frame. Same keys as render time —
  *  a pure cache warm, no visual effect. */
-export function warmDevScene(w: number, h: number): void {
+export function warmDevScene(w: number, h: number, density: number): void {
   if (typeof document === 'undefined' || w <= 0 || h <= 0) return
   const unit = Math.min(w, h)
-  getCityLayers(w, unit)
+  getCityLayers(w, unit, density)
   getNebulaLayers(w, h, h * DEV.horizon, unit)
   getCoreSprite(unit)
 }
@@ -870,7 +913,7 @@ function drawBqGraph(
     const ln = BQ_NODES[li]
     const lph = ((time / 2.7) % 1 + 1) % 1
     if (lph < 0.4) {
-      const rr = (0.2 + (lph / 0.4) * 1.4) * ih * 0.08
+      const rr = Math.max(0, (0.2 + (lph / 0.4) * 1.4) * ih * 0.08)
       ctx.strokeStyle = rgba(BQ_COLORS[ln.hub], a * (1 - lph / 0.4) * 0.8)
       ctx.lineWidth = 1.4
       ctx.beginPath()
@@ -1309,7 +1352,7 @@ export const renderDev: Renderer = (ctx, alpha, t, time, cfg) => {
   const lens = (x: number, y: number) => lensWarp(x, y, coreX, coreY, lensR, lensK, 0.42)
 
   // --- The upper world (sky life + city) ---------------------------------------
-  const city = getCityLayers(w, unit)
+  const city = getCityLayers(w, unit, cfg.dpr)
   const drawUpper = (aMul: number) => {
     const neb = 0.85 + 0.15 * Math.sin(time * 0.5)
     const nebL = getNebulaLayers(w, h, horizonY, unit)
@@ -1362,6 +1405,8 @@ export const renderDev: Renderer = (ctx, alpha, t, time, cfg) => {
       drawGlow(ctx, hx2, hy2, fl * 2.2, col, alpha * aMul * 0.12 * tw2)
     }
     ctx.restore()
+    // The planet stands before the stars.
+    drawPlanet(ctx, w, horizonY, unit, clamp01(alpha * aMul))
     // Meteors: brief bright streaks, one every couple of seconds.
     for (let k = 0; k < 3; k++) {
       const slot = time / 5.5 + k * 0.37
@@ -1427,11 +1472,12 @@ export const renderDev: Renderer = (ctx, alpha, t, time, cfg) => {
           // Only the box that holds the row's towers (most of a row's canvas is
           // empty sky) — same pixels, far fewer blended.
           const b = city.boxes[row]
+          const k = city.scales[row]
           if (b.w > 0)
             g.drawImage(
               city.layers[row],
               b.x, b.y, b.w, b.h,
-              -city.pad + sh.x + b.x, horizonY + 1 - city.ch + sh.y * 0.35 + b.y, b.w, b.h,
+              -city.pad + sh.x + b.x / k, horizonY + 1 - city.ch + sh.y * 0.35 + b.y / k, b.w / k, b.h / k,
             )
           g.restore()
           if (row < N_ROWS - 1) {
@@ -1628,6 +1674,11 @@ export const renderDev: Renderer = (ctx, alpha, t, time, cfg) => {
   drawUpper(1)
   // God-rays — before the reflection snapshot so the glass mirrors them.
   ctx.save()
+  // They thin out with distance: no end is seen.
+  const rays = ctx.createRadialGradient(coreX, coreY, 0, coreX, coreY, h * 0.42)
+  rays.addColorStop(0, rgba(ICE, alpha * 0.04 * (0.7 + 0.6 * pulse)))
+  rays.addColorStop(1, rgba(ICE, 0))
+  ctx.fillStyle = rays
   for (let k = 0; k < 5; k++) {
     const ang = -Math.PI / 2 + (k - 2) * 0.42 + Math.sin(time * 0.13 + k * 2.1) * 0.05
     const len = h * 0.42 * (0.8 + 0.25 * hash1(k * 7.1))
@@ -1636,7 +1687,6 @@ export const renderDev: Renderer = (ctx, alpha, t, time, cfg) => {
     const ey = coreY + Math.sin(ang) * len
     const pxp = -Math.sin(ang) * half
     const pyp = Math.cos(ang) * half
-    ctx.fillStyle = rgba(ICE, alpha * 0.02 * (0.7 + 0.6 * pulse))
     ctx.beginPath()
     ctx.moveTo(coreX, coreY)
     ctx.lineTo(ex + pxp * 7, ey + pyp * 7)
@@ -1663,16 +1713,29 @@ export const renderDev: Renderer = (ctx, alpha, t, time, cfg) => {
   )
   const reflH = h * 0.42
   const cnv = ctx.canvas
-  const srcH = Math.min(cnv.height, Math.round((horizonY / h) * cnv.height))
-  ctx.save()
-  ctx.beginPath()
-  ctx.rect(0, horizonY, w, reflH)
-  ctx.clip()
-  ctx.globalAlpha = 0.5 * alpha
-  ctx.translate(0, horizonY * 2)
-  ctx.scale(1, -1)
-  ctx.drawImage(cnv, 0, 0, cnv.width, srcH, 0, 0, w, horizonY)
-  ctx.restore()
+  // The mirror image goes through a small picture first: laid back down large
+  // it comes out soft, the way polished ground reflects.
+  const srcY = ((horizonY - reflH) / h) * cnv.height
+  const srcH = (reflH / h) * cnv.height
+  const mirror = beginSoftLayer('dev-mirror', w, reflH, 0.4)
+  const into = mirror ?? ctx
+  into.save()
+  // A strong reduction: without it single lights would blink in the ground.
+  into.imageSmoothingQuality = 'high'
+  if (!mirror) {
+    into.globalAlpha = 0.5 * alpha
+    into.translate(0, horizonY)
+  }
+  into.translate(0, reflH)
+  into.scale(1, -1)
+  into.drawImage(cnv, 0, srcY, cnv.width, srcH, 0, 0, w, reflH)
+  into.restore()
+  if (mirror) {
+    ctx.save()
+    ctx.translate(0, horizonY)
+    commitSoftLayer('dev-mirror', ctx, 0.6 * alpha)
+    ctx.restore()
+  }
   fillVerticalGradient(
     ctx,
     0,

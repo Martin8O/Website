@@ -34,6 +34,7 @@
  */
 
 import type { Renderer } from '../types'
+import { bakedCanvas } from '../baked'
 import { loadSceneImage } from '../repaint'
 import {
   TAU,
@@ -105,6 +106,23 @@ const stonePathFor = (aspect: number) => {
  *  this module must stay importable in Node for the math tests). Until a
  *  sprite has decoded, its draw is skipped for a frame or two. */
 let spriteImgs: HTMLImageElement[] | null = null
+/** The figure's lit edge: the sprite minus itself moved away from the light,
+ *  in the light's colour. `px` is its height in device pixels. */
+function figureRim(img: HTMLImageElement, px: number): HTMLCanvasElement | null {
+  const ch = Math.max(8, Math.round(px))
+  const cw = Math.max(8, Math.round(px * MEDITATOR_SPRITES[0].aspect))
+  return bakedCanvas('calm-figure-rim', '', cw, ch, (g) => {
+    g.drawImage(img, 0, 0, cw, ch)
+    g.globalCompositeOperation = 'destination-out'
+    g.drawImage(img, ch * 0.014, ch * 0.005, cw, ch)
+    g.globalCompositeOperation = 'source-in'
+    g.fillStyle = mixHex(PALE, '#35d0e0', 0.35)
+    g.fillRect(0, 0, cw, ch)
+    // The flat foot of the picture is ground, not the figure.
+    g.clearRect(0, ch * 0.955, cw, ch)
+  })
+}
+
 const meditatorImgs = (): HTMLImageElement[] => {
   if (!spriteImgs && typeof Image !== 'undefined') {
     spriteImgs = MEDITATOR_SPRITES.map((s) => loadSceneImage(s.url))
@@ -271,17 +289,25 @@ export const renderCalm: Renderer = (ctx, alpha, t, time, cfg) => {
   )
   drawGlow(ctx, w * LIGHT_X, horizonY, unit * (0.8 + 0.3 * light), '#1d8f9c', alpha * (0.03 + 0.12 * light))
 
-  // --- Hills: two soft ridges silhouetted against the glow -----------------
-  drawRidge(ctx, {
-    w, y: horizonY - h * 0.022, amp: h * 0.022, seed: 41,
-    color: mixHex('#0a1826', '#14424e', light * 0.55),
-    bottom: horizonY + 2, shift: t * 0.04, alpha,
-  })
-  drawRidge(ctx, {
-    w, y: horizonY - h * 0.005, amp: h * 0.03, seed: 87,
-    color: mixHex('#060f1a', '#0e3540', light * 0.45),
-    bottom: horizonY + 2, shift: t * 0.08, alpha,
-  })
+  // --- Hills: soft ridges silhouetted against the glow, paler with distance --
+  const hills = (a: number) => {
+    drawRidge(ctx, {
+      w, y: horizonY - h * 0.05, amp: h * 0.034, seed: 63,
+      color: mixHex('#0d1d2e', '#1f6c78', light * 0.85),
+      bottom: horizonY + 2, shift: t * 0.02, alpha: a * 0.8,
+    })
+    drawRidge(ctx, {
+      w, y: horizonY - h * 0.022, amp: h * 0.022, seed: 41,
+      color: mixHex('#0a1826', '#14424e', light * 0.55),
+      bottom: horizonY + 2, shift: t * 0.04, alpha: a,
+    })
+    drawRidge(ctx, {
+      w, y: horizonY - h * 0.005, amp: h * 0.03, seed: 87,
+      color: mixHex('#060f1a', '#0e3540', light * 0.45),
+      bottom: horizonY + 2, shift: t * 0.08, alpha: a,
+    })
+  }
+  hills(alpha)
 
   // --- Mist at the hills' feet, thinning as the scene inhales --------------
   const mistA = alpha * (0.045 + 0.1 * light) * (1 - 0.18 * br)
@@ -293,19 +319,6 @@ export const renderCalm: Renderer = (ctx, alpha, t, time, cfg) => {
     drawGlow(ctx, 0, 0, unit * (0.05 + hash1(k + 30) * 0.03), '#7fd4dc', mistA * (0.7 + hash1(k) * 0.3))
     ctx.restore()
   }
-
-  // --- The waterline, brightest where the light stands -----------------------
-  ctx.save()
-  const lineA = (0.12 + 0.52 * light) * (0.92 + 0.08 * br) * alpha
-  const lineG = ctx.createLinearGradient(0, 0, w, 0)
-  lineG.addColorStop(0, rgba(PALE, 0))
-  lineG.addColorStop(Math.max(0, LIGHT_X - 0.18), rgba(PALE, lineA * 0.35))
-  lineG.addColorStop(LIGHT_X, rgba(PALE, lineA))
-  lineG.addColorStop(LIGHT_X + 0.18, rgba(PALE, lineA * 0.35))
-  lineG.addColorStop(1, rgba(PALE, 0))
-  ctx.fillStyle = lineG
-  ctx.fillRect(0, horizonY - 0.75, w, 1.5)
-  ctx.restore()
 
   // --- The lake: a mirror of the sky -----------------------------------------
   fillVerticalGradient(
@@ -321,6 +334,60 @@ export const renderCalm: Renderer = (ctx, alpha, t, time, cfg) => {
     ],
     alpha,
   )
+
+  // The hills stand in the still water, a little shorter than they are.
+  ctx.save()
+  ctx.beginPath()
+  ctx.rect(0, horizonY, w, waterH)
+  ctx.clip()
+  ctx.translate(0, horizonY * 1.9)
+  ctx.scale(1, -0.9)
+  hills(alpha * 0.5)
+  ctx.restore()
+  // --- The waterline, brightest where the light stands -----------------------
+  ctx.save()
+  const lineA = (0.12 + 0.52 * light) * (0.92 + 0.08 * br) * alpha
+  const lineG = ctx.createLinearGradient(0, 0, w, 0)
+  lineG.addColorStop(0, rgba(PALE, 0))
+  lineG.addColorStop(Math.max(0, LIGHT_X - 0.18), rgba(PALE, lineA * 0.35))
+  lineG.addColorStop(LIGHT_X, rgba(PALE, lineA))
+  lineG.addColorStop(LIGHT_X + 0.18, rgba(PALE, lineA * 0.35))
+  lineG.addColorStop(1, rgba(PALE, 0))
+  ctx.fillStyle = lineG
+  ctx.fillRect(0, horizonY - 0.75, w, 1.5)
+  ctx.restore()
+
+  // While the night lasts, so do its stars.
+  if (starAlpha > 0.02) {
+    ctx.save()
+    ctx.translate(0, horizonY + waterH * 0.12)
+    drawStars(ctx, {
+      w, h: waterH * 0.7, count: 60, seed: 137, alpha: starAlpha * 0.4, size: 1.1,
+      time, twinkle: 0.85, xShift: time * 0.0005,
+    })
+    ctx.restore()
+  }
+  // The aurora's light on the water: one soft sheen, wide enough patches that
+  // they flow together, brightest toward the far shore.
+  if (auroraA > 0.012) {
+    ctx.save()
+    ctx.beginPath()
+    ctx.rect(0, horizonY, w, waterH)
+    ctx.clip()
+    ctx.globalCompositeOperation = 'screen'
+    const span = AURORA_U1 - AURORA_U0
+    for (let j = 0; j < 7; j++) {
+      const u = AURORA_U0 + (0.14 + (j / 6) * 0.72) * span
+      const edge = 0.45 + 0.55 * Math.sin(((j + 0.5) / 7) * Math.PI)
+      const a = auroraA * edge * 0.085 * (0.9 + 0.1 * Math.sin(time * 0.21 + j * 0.9))
+      ctx.save()
+      ctx.translate(u * w, horizonY + waterH * 0.12)
+      ctx.scale(w * span * 0.3, waterH * 0.62)
+      drawGlow(ctx, 0, 0, 1, '#41d9a0', a)
+      ctx.restore()
+    }
+    ctx.restore()
+  }
 
   // --- EXPERIMENT (Martin): layered water — three translucent tints slide
   // over one another, their wavy seams drifting at different speeds and in
@@ -492,12 +559,12 @@ export const renderCalm: Renderer = (ctx, alpha, t, time, cfg) => {
   ctx.closePath()
   ctx.fill()
   // The mirror breathes with the surface — never a frozen stamp.
-  ctx.fillStyle = mixRgba(INK, '#16414d', light * 0.4, 0.13 * alpha * (0.88 + 0.12 * Math.sin(time * 0.6)))
+  ctx.fillStyle = mixRgba(INK, '#16414d', light * 0.4, 0.34 * alpha * (0.88 + 0.12 * Math.sin(time * 0.6)))
   ctx.beginPath()
   ctx.moveTo(ix - iw, iyLine)
-  ctx.quadraticCurveTo(ix - iw * 0.62, iyLine + ih * 0.6, ix - iw * 0.22, iyLine + ih * 0.45)
-  ctx.quadraticCurveTo(ix, iyLine + ih * 0.36, ix + iw * 0.3, iyLine + ih * 0.29)
-  ctx.quadraticCurveTo(ix + iw * 0.62, iyLine + ih * 0.2, ix + iw, iyLine)
+  ctx.quadraticCurveTo(ix - iw * 0.62, iyLine + ih * 0.95, ix - iw * 0.22, iyLine + ih * 0.72)
+  ctx.quadraticCurveTo(ix, iyLine + ih * 0.57, ix + iw * 0.3, iyLine + ih * 0.46)
+  ctx.quadraticCurveTo(ix + iw * 0.62, iyLine + ih * 0.32, ix + iw, iyLine)
   ctx.closePath()
   ctx.fill()
   ctx.restore()
@@ -557,27 +624,31 @@ export const renderCalm: Renderer = (ctx, alpha, t, time, cfg) => {
     ctx.fill()
     ctx.restore()
     // The tree's mirrored answer on the lake — the standing base structure
-    // only (its fine outgrowth is too delicate to survive the water),
-    // squashed to a third and barely there.
+    // only (its fine outgrowth is too delicate to survive the water). It
+    // trembles more and fades out the farther it reaches from the shore.
     ctx.save()
-    ctx.fillStyle = mixRgba(
-      '#070e14',
-      '#123039',
-      light * 0.3,
-      alpha * 0.11 * (0.85 + 0.15 * Math.sin(time * 0.55 + 1)),
-    )
+    const mirror = 0.62
+    const mirrorEnd = S * 3.1 * mirror
+    const mirrorA = alpha * 0.36 * (0.85 + 0.15 * Math.sin(time * 0.55 + 1))
+    const mirrorFade = ctx.createLinearGradient(0, iyLine, 0, iyLine + mirrorEnd)
+    const mirrorInk = mixHex('#070e14', '#123039', light * 0.3)
+    mirrorFade.addColorStop(0, rgba(mirrorInk, mirrorA))
+    mirrorFade.addColorStop(1, rgba(mirrorInk, mirrorA * 0.12))
+    ctx.fillStyle = mirrorFade
+    const ripple = (y: number) =>
+      Math.sin((y - iyLine) * (34 / unit) * TAU + time * 0.9) * S * 0.028 * clamp01((y - iyLine) / mirrorEnd + 0.15)
     ctx.beginPath()
     for (const b of TREE) {
       if (b.depth > 4) continue
       const mxu = quadAt(b.x0, b.cx, b.x1, 0.5)
       const myu = quadAt(b.y0, b.cy, b.y1, 0.5)
-      const pyR = (uy: number) => iyLine + (iyLine - py(uy)) * 0.35
-      const p0x = px(b.x0, b.y0)
+      const pyR = (uy: number) => iyLine + (iyLine - py(uy)) * mirror
       const p0y = pyR(b.y0)
-      const pmx = px(mxu, myu)
       const pmy = pyR(myu)
-      const p1x = px(b.x1, b.y1)
       const p1y = pyR(b.y1)
+      const p0x = px(b.x0, b.y0) + ripple(p0y)
+      const pmx = px(mxu, myu) + ripple(pmy)
+      const p1x = px(b.x1, b.y1) + ripple(p1y)
       const hw0 = Math.max(b.w0 * S * 0.8, 0.5) / 2
       const hw1 = Math.max(b.w1 * S * 0.8, 0.4) / 2
       const hwm = (hw0 + hw1) * 0.46
@@ -721,6 +792,34 @@ export const renderCalm: Renderer = (ctx, alpha, t, time, cfg) => {
     ctx.lineTo(w * 0.7, h + 2)
     ctx.closePath()
     ctx.fill()
+    // Grass along its brow, and the light catching the slope that faces it.
+    const brow = (s: number): [number, number] =>
+      s < 0.5
+        ? [quadAt(w * 0.72, w * 0.78, w * 0.845, s * 2), quadAt(yB, h * 0.905, h * 0.872, s * 2)]
+        : [quadAt(w * 0.845, w * 0.91, w * 0.97, s * 2 - 1), quadAt(h * 0.872, h * 0.848, h * 0.845, s * 2 - 1)]
+    const browLight = ctx.createLinearGradient(w * 0.74, 0, w * 0.9, 0)
+    browLight.addColorStop(0, rgba(PALE, 0))
+    browLight.addColorStop(0.35, rgba(PALE, 0.3 * light * alpha))
+    browLight.addColorStop(1, rgba(PALE, 0))
+    ctx.strokeStyle = browLight
+    ctx.lineWidth = Math.max(1, unit * 0.0016)
+    ctx.beginPath()
+    for (let i = 0; i <= 24; i++) ctx.lineTo(...brow(0.06 + (i / 24) * 0.72))
+    ctx.stroke()
+    ctx.strokeStyle = mixRgba('#050d14', '#0c2f3a', light * 0.42, alpha)
+    ctx.lineWidth = Math.max(0.8, unit * 0.0013)
+    ctx.beginPath()
+    for (let i = 0; i < 150; i++) {
+      const s = 0.01 + ((i + hash1(i * 3.7)) / 150) * 0.99
+      const [gx, gy] = brow(s)
+      // Thinning out toward the water and the right edge.
+      const thick = smoothstep(0, 0.2, s) * (1 - 0.75 * smoothstep(0.7, 1, s))
+      const gh = unit * (0.002 + (0.003 + 0.016 * hash1(i * 5.9 + 2) ** 2) * thick)
+      const lean = (hash1(i * 7.3 + 4) - 0.5) * gh * 1.1
+      ctx.moveTo(gx, gy + 2)
+      ctx.quadraticCurveTo(gx + lean * 0.2, gy - gh * 0.6, gx + lean, gy - gh)
+    }
+    ctx.stroke()
     ctx.restore()
 
     // Martin's figure from meditace.jpg — a pixel-exact sprite, nothing
@@ -741,6 +840,12 @@ export const renderCalm: Renderer = (ctx, alpha, t, time, cfg) => {
       ctx.save()
       ctx.globalAlpha = alpha
       ctx.drawImage(img, fx - fw / 2, baseY - figH, fw, figH)
+      // The light in front draws the edge of the shoulder and head.
+      const rim = figureRim(img, figH * density)
+      if (rim) {
+        ctx.globalAlpha = alpha * (0.06 + 0.4 * light)
+        ctx.drawImage(rim, fx - fw / 2, baseY - figH, fw, figH)
+      }
       ctx.restore()
     }
   }

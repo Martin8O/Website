@@ -9,7 +9,7 @@
  *    lines draw themselves in as the school chapter approaches,
  *  - a sun that rises and runs left→right across the run — pure scroll,
  *  - mountains with drifting mist and a village under them, on the right,
- *  - hill-ridge silhouettes with scroll parallax,
+ *  - hill-ridge silhouettes,
  *  - the land below: an endless chessboard flowing toward the viewer as you
  *    scroll, and a game played on it move by move.
  *
@@ -406,21 +406,23 @@ export const renderOrigin: Renderer = (ctx, alpha, t, time, cfg) => {
     ctx.restore()
   }
 
-  drawFarRange(ctx, w, h, horizonY, t, time, daylight, morning, alpha)
+  drawFarRange(ctx, w, h, horizonY, time, daylight, morning, alpha)
 
-  // --- Hills (two parallax silhouettes behind the fields) ------------------
+  // --- Hills (two silhouettes behind the fields) ---------------------------
+  // The visitor flies straight ahead, so nothing out at the horizon slides
+  // sideways: mountains, hills and village stand still.
   drawRidge(ctx, {
     w, y: horizonY - h * 0.012, amp: h * 0.028, seed: 3,
     color: mixHex('#0e1428', '#3a2b40', daylight * 0.8),
-    bottom: horizonY + h * 0.012, shift: t * 0.1, alpha,
+    bottom: horizonY + h * 0.012, shift: 0, alpha,
   })
   drawRidge(ctx, {
     w, y: horizonY + h * 0.004, amp: h * 0.04, seed: 8,
     color: mixHex('#070a14', '#241a30', daylight * 0.7),
-    bottom: horizonY + h * 0.02, shift: t * 0.22, alpha,
+    bottom: horizonY + h * 0.02, shift: 0, alpha,
   })
   // On a narrow screen the church stands clear of the buttons, near the edge.
-  drawVillage(ctx, w * ((w > h ? 0.76 : 0.95) - t * 0.05), horizonY + 1, Math.min(h * 0.068, w * 0.068), time, daylight, alpha)
+  drawVillage(ctx, w * (w > h ? 0.76 : 0.95), horizonY + 1, Math.min(h * 0.068, w * 0.068), time, daylight, alpha)
 
   // --- The land: a chessboard of fields ------------------------------------
   fillVerticalGradient(

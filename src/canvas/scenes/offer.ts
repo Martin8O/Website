@@ -56,11 +56,16 @@ const TRAF_INK = '#dff3e8' // traffic tag registration
 let grain: HTMLCanvasElement | null = null
 let grainPattern: CanvasPattern | null = null
 
-/** Chart-style bearing (° from north, screen-up = N) of a route leg. */
-function legBearing(i: number): number {
-  const dx = ROUTE[i + 1].x - ROUTE[i].x
-  const dy = ROUTE[i + 1].y - ROUTE[i].y
-  return (Math.atan2(dx, -dy) * 360) / TAU
+/** The chart's scale: its parallels stand 5′ of latitude (5 NM) apart. */
+const NM_PER_HEIGHT = 5 / 0.275
+
+/** Course (° from north, screen-up = N) and length of a route leg, measured on
+ *  the chart as it is drawn on this screen. */
+function measureLeg(i: number, w: number, h: number): { course: number; nm: number } {
+  const dx = (ROUTE[i + 1].x - ROUTE[i].x) * w
+  const dy = (ROUTE[i + 1].y - ROUTE[i].y) * h
+  const course = Math.round((Math.atan2(dx, -dy) * 360) / TAU + 360) % 360
+  return { course: course === 0 ? 360 : course, nm: Math.max(1, Math.round((Math.hypot(dx, dy) / h) * NM_PER_HEIGHT)) }
 }
 
 /** A small top-view airliner glyph, nose pointing along `heading` (radians,
@@ -251,6 +256,13 @@ export const renderOffer: Renderer = (ctx, alpha, t, time, cfg) => {
     ctx.stroke()
     ctx.fillStyle = rgba(BLUE, secA * 0.05)
     ctx.fill()
+    // The tinted band printed charts carry along the inside of a border.
+    ctx.save()
+    ctx.clip()
+    ctx.strokeStyle = rgba(BLUE, secA * 0.09)
+    ctx.lineWidth = 16 * s
+    ctx.stroke()
+    ctx.restore()
     ctx.textAlign = 'center'
     ctx.fillStyle = rgba(BLUE, secA * 0.8)
     ctx.font = mono(8.5, 600)
@@ -423,13 +435,39 @@ export const renderOffer: Renderer = (ctx, alpha, t, time, cfg) => {
   // the hero.
   const trafA = A * stage(0.6, 0.9)
   if (trafA > 0.01) {
-    // Faint range rings — the radar-scope signature, kept subliminal.
+    // Faint range rings round the beacon — the radar-scope signature, kept
+    // subliminal.
     ctx.strokeStyle = rgba(TRAF, trafA * 0.06)
     ctx.lineWidth = 1
     for (const rr of [0.2, 0.36]) {
       ctx.beginPath()
-      ctx.arc(X(0.5), Y(0.52), rr * unit, 0, TAU)
+      ctx.arc(vx, vy, rr * unit, 0, TAU)
       ctx.stroke()
+    }
+
+    // The sweep: the beacon's beam turning once in twelve seconds out to the
+    // far ring, its trail fading. A contact it has just passed answers brighter.
+    const scopeX = vx
+    const scopeY = vy
+    const scopeR = 0.36 * unit
+    const beam = (time / 12) * TAU
+    if (time > 0 && 'createConicGradient' in ctx) {
+      const trail = ctx.createConicGradient(beam, scopeX, scopeY)
+      trail.addColorStop(0, rgba(TRAF, 0))
+      trail.addColorStop(0.82, rgba(TRAF, 0))
+      trail.addColorStop(0.985, rgba(TRAF, trafA * 0.09))
+      trail.addColorStop(1, rgba(TRAF, 0))
+      ctx.fillStyle = trail
+      ctx.beginPath()
+      ctx.moveTo(scopeX, scopeY)
+      ctx.arc(scopeX, scopeY, scopeR, beam - 0.18 * TAU, beam)
+      ctx.fill()
+    }
+    /** 1 as the beam passes a point, back to 0 within a quarter turn. */
+    const echo = (bx: number, by: number): number => {
+      if (time <= 0 || Math.hypot(bx - scopeX, by - scopeY) > scopeR) return 0
+      const since = (((beam - Math.atan2(by - scopeY, bx - scopeX)) / TAU) % 1 + 1) % 1
+      return 1 - smoothstep(0, 0.25, since)
     }
 
     const inPlate = (bx: number, by: number) =>
@@ -482,6 +520,7 @@ export const renderOffer: Renderer = (ctx, alpha, t, time, cfg) => {
       ctx.stroke()
 
       // The aircraft marker.
+      drawGlow(ctx, bx, by, 17 * s, TRAF, vis * 0.4 * echo(bx, by))
       drawPlane(ctx, bx, by, ang, 6.4 * s, TRAF, vis)
 
       // Data tag — registration / speed · squawk — on a short leader.
@@ -514,9 +553,7 @@ export const renderOffer: Renderer = (ctx, alpha, t, time, cfg) => {
     // The plotting lamp — a warm pool of light travelling with the pencil.
     drawGlow(ctx, hx, hy, unit * 0.2, AMBER, routeA * 0.05)
 
-    // Drawn legs.
-    ctx.strokeStyle = rgba(AMBER, routeA * 0.9)
-    ctx.lineWidth = 2.2
+    // Drawn legs, lit from within: two wide faint strokes under the line.
     ctx.lineCap = 'round'
     ctx.lineJoin = 'round'
     ctx.beginPath()
@@ -528,7 +565,11 @@ export const renderOffer: Renderer = (ctx, alpha, t, time, cfg) => {
         break
       }
     }
-    ctx.stroke()
+    for (const [width, a] of [[13, 0.05], [6, 0.13], [2.2, 0.9]] as const) {
+      ctx.strokeStyle = rgba(AMBER, routeA * a)
+      ctx.lineWidth = width
+      ctx.stroke()
+    }
 
     // Leg annotations — course + distance from the drawn geometry.
     ctx.font = mono(8.5, 600)
@@ -536,11 +577,7 @@ export const renderOffer: Renderer = (ctx, alpha, t, time, cfg) => {
       if (plot < ROUTE_ARCS[i + 1] - 0.001) break
       const midX = (X(ROUTE[i].x) + X(ROUTE[i + 1].x)) / 2
       const midY = (Y(ROUTE[i].y) + Y(ROUTE[i + 1].y)) / 2
-      const brg = (legBearing(i) + 360) % 360
-      const nm = Math.max(
-        4,
-        Math.round(Math.hypot(ROUTE[i + 1].x - ROUTE[i].x, ROUTE[i + 1].y - ROUTE[i].y) * 64),
-      )
+      const { course, nm } = measureLeg(i, w, h)
       const ang = Math.atan2(Y(ROUTE[i + 1].y) - Y(ROUTE[i].y), X(ROUTE[i + 1].x) - X(ROUTE[i].x))
       const flip = Math.cos(ang) < 0 ? Math.PI : 0
       ctx.save()
@@ -548,7 +585,7 @@ export const renderOffer: Renderer = (ctx, alpha, t, time, cfg) => {
       ctx.rotate(ang + flip)
       ctx.fillStyle = rgba(PALE, routeA * 0.75)
       ctx.textAlign = 'center'
-      ctx.fillText(`${String(Math.round(brg)).padStart(3, '0')}° · ${nm} NM`, 0, -7 * s)
+      ctx.fillText(`${String(course).padStart(3, '0')}° · ${nm} NM`, 0, -7 * s)
       ctx.restore()
     }
 
@@ -580,7 +617,15 @@ export const renderOffer: Renderer = (ctx, alpha, t, time, cfg) => {
         const breatheA = 0.5 + 0.5 * Math.sin(time * 1.1)
         drawGlow(ctx, px, py, unit * 0.06 * (1 + 0.12 * breatheA), AMBER, routeA * rev * 0.22)
       } else if (start) {
-        // Origin: a filled dot inside a ring.
+        // Origin: a filled dot inside a ring, in its dashed control zone.
+        ctx.save()
+        ctx.strokeStyle = rgba(BLUE, routeA * rev * 0.6)
+        ctx.lineWidth = 1.3
+        ctx.setLineDash([7 * s, 5 * s])
+        ctx.beginPath()
+        ctx.arc(px, py, unit * 0.1, 0, TAU)
+        ctx.stroke()
+        ctx.restore()
         ctx.strokeStyle = rgba(AMBER, routeA * rev * 0.9)
         ctx.lineWidth = 1.6
         ctx.beginPath()

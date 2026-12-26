@@ -188,7 +188,7 @@ export function CanvasStage({
       whenStill(400, 15000)
         .then(() => import('./scenes/dev'))
         .then((m) => {
-          if (!dead) m.warmDevScene(w, h)
+          if (!dead) m.warmDevScene(w, h, dpr)
         })
         .catch(() => undefined)
     }

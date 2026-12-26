@@ -168,7 +168,6 @@ export function drawFarRange(
   w: number,
   h: number,
   horizonY: number,
-  t: number,
   time: number,
   daylight: number,
   morning: number,
@@ -177,7 +176,7 @@ export function drawFarRange(
   ctx.save()
   // The peaks keep their shape on a narrow screen: it only shows fewer of them.
   const spread = Math.min(1, w / h / 1.6)
-  const range = (from: number, top: number, seed: number, shift: number, color: string) => {
+  const range = (from: number, top: number, seed: number, color: string) => {
     const p = hash1(seed) * TAU
     ctx.globalAlpha = alpha
     ctx.fillStyle = color
@@ -185,7 +184,7 @@ export function drawFarRange(
     ctx.moveTo(w * from, horizonY + 2)
     for (let i = 0; i <= 56; i++) {
       const x = from + (i / 56) * (1 - from)
-      const u = 1 - (1 - x) * spread + shift
+      const u = 1 - (1 - x) * spread
       const peaks =
         0.62 +
         0.2 * Math.sin(u * 13 + p) +
@@ -206,9 +205,9 @@ export function drawFarRange(
     }
   }
   const mistColor = mixHex('#46538a', mixHex('#d99a86', '#f3d9ae', morning), daylight)
-  range(0.46, 0.15, 21, t * 0.02, mixHex('#1a2144', mixHex('#6a5470', '#8b8f9f', morning), daylight))
+  range(0.46, 0.15, 21, mixHex('#1a2144', mixHex('#6a5470', '#8b8f9f', morning), daylight))
   mist(horizonY - h * 0.05, h * 0.018, 610, mistColor, 0.3)
-  range(0.54, 0.085, 47, t * 0.05, mixHex('#111833', mixHex('#4c3a55', '#6b6875', morning), daylight))
+  range(0.54, 0.085, 47, mixHex('#111833', mixHex('#4c3a55', '#6b6875', morning), daylight))
   mist(horizonY - h * 0.02, h * 0.014, 640, mistColor, 0.38)
   ctx.restore()
 }
