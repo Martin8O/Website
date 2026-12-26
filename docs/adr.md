@@ -4,6 +4,17 @@ Short, dated records of *why*. Newest on top. Detail in the linked history/notes
 
 ---
 
+### ADR-115 — Wild geese fly over the opening in true perspective (2026-12-26)
+1. **Why:** the birds of ADR-112 were drawn from the front but slid sideways, and their bent wings and long glides belong to
+   birds of prey, which do not travel in flocks.
+2. **Two skeins of geese take turns** (ten and seven birds, uneven V). They come from the mountains toward the visitor and pass
+   over the right shoulder, beating their wings without a pause, just under three beats a second.
+3. **One camera for everything** (`originBirds.ts`): each bird is a small shape in space, so place, size and the view of its wings
+   follow from its distance and cannot disagree. The far arm of the V flies wider, or it would close up when seen from the side.
+4. On tall screens the birds show only above the text. With motion reduced one skein stands in the sky.
+
+*Not measured:* speed (17 small shapes at most). Tests stay at 415.
+
 ### ADR-114 — Calm, Bitcoin, workshop, offer and contact refined; a still horizon in the opening (2026-12-26)
 1. **Calm:** the hills, the tree and the aurora's light are mirrored in the lake, with a pale far ridge and grass on the
    bank. The aurora on the water is one wide sheen; separate columns read as lamps, not as a glowing sky.
