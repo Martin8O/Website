@@ -4,6 +4,27 @@ Short, dated records of *why*. Newest on top. Detail in the linked history/notes
 
 ---
 
+### ADR-114 — Calm, Bitcoin, workshop, offer and contact refined; a still horizon in the opening (2026-12-26)
+1. **Calm:** the hills, the tree and the aurora's light are mirrored in the lake, with a pale far ridge and grass on the
+   bank. The aurora on the water is one wide sheen; separate columns read as lamps, not as a glowing sky.
+2. **Bitcoin:** each terrain line stops at the ridge that hides it. The mountains read as bodies while the continents still
+   shimmer through a thin tint. The tint is filled in narrow strips: one shape as wide and jagged as the whole skyline now
+   and then took 20–30 ms on integrated graphics. Peers behind a ridge fade, measured against the ground at rest, so a
+   passing wave does not make them blink.
+3. **Workshop:** a shaded planet with real rings, a softer mirror (through a small picture), rays without cut ends.
+4. **Offer:** courses and distances are measured on the chart as drawn, 5 NM to 5′ of latitude, so they vary a little with
+   the shape of the window. A control zone round the start and a quiet radar sweep from the beacon.
+5. **Contact:** soft light in the spiral arms (one 256 px picture), a few far galaxies, no streaking dust.
+6. **Opening:** the visitor flies straight ahead, so the village, hills and mountains no longer slide sideways.
+7. **Text width in `em`, not `ch`,** for the long cards. `ch` could resolve to the fallback width, and the workshop's text
+   then grew into the button and the statistics below it.
+
+*Tried and dropped:* a purple light dome behind the city (the towers seemed to hang in the air), opaque mountains,
+coloured gas knots and dust lanes in the galaxy.
+
+*Measured, integrated graphics, production build, 2560×1440 @1, fastest third of frames:* Bitcoin 7.3–7.4 ms before,
+8.4–8.7 ms after; calm, opening and contact no clear difference. 60 fps needs 16.7 ms. Tests stay at 415.
+
 ### ADR-113 — Aircraft lit from the painted sun, soft shadows (2026-12-25)
 1. **A rim of light** runs along the edges turned toward each scene's sun. It is added in the skin's own shader (`rim.ts`),
    with the sun's direction fixed on screen like the painted sun itself, so it needs no extra light or pass. It dims with
