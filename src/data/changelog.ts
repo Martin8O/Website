@@ -36,7 +36,7 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
     id: 'eponk',
     date: '2026-12-29',
     title: 'From a room plan to the cutting list',
-    body: 'ePonk: a program for cabinet makers. One design drives the 3D view, the parts list, the cutting plan, the drawings, the price and a realistic picture for the customer. The link opens it right in the browser, with invented jobs and a guided tour of 48 stops; only backups, the hand-over to Optimik and pictures through Blender need the installed program. Built in eight days.',
+    body: 'ePonk: a program for cabinet makers. One design drives the 3D view, the parts list, the cutting plan, the drawings, the price and a realistic picture for the customer. The link opens a demo in the browser; the installed program has all the functions. Built in eight days.',
     link: { href: 'https://eponk.svobodamartin.dev/', display: 'eponk.svobodamartin.dev' },
   },
   {
@@ -250,7 +250,7 @@ const CHANGELOG_COPY_CS: Record<string, Pick<ChangelogEntry, 'title' | 'body' | 
   },
   eponk: {
     title: 'ePonk',
-    body: 'Program pro truhláře. Z jednoho návrhu vychází 3D pohled, kusovník, řezný plán, výkresy, cena i realistický obrázek pro zákazníka. Odkaz ho otevře přímo v prohlížeči, s vymyšlenými zakázkami a průvodcem o 48 zastaveních; jen zálohy, předávání do Optimiku a obrázky přes Blender potřebují instalaci. Postaveno za osm dní.',
+    body: 'Program pro truhláře. Z jednoho návrhu vychází 3D pohled, kusovník, řezný plán, výkresy, cena i realistický obrázek pro zákazníka. Odkaz otevře ukázku v prohlížeči, všechny funkce má program až po instalaci. Postaveno za osm dní.',
   },
   edmultitool: {
     title: 'ED Multitool',

@@ -558,7 +558,7 @@ export const PROJECTS: Project[] = [
     build: { days: 7, commits: 876 },
     workOrder: 1,
   },
-  // A program for cabinet makers — the link runs it in the browser
+  // A program for cabinet makers — the link opens its browser demo
   // on invented jobs, without backups, the hand-over to Optimik and Blender pictures.
   // The repo is private → no `repo`. The program is Czech only; its card plays
   // a clip of it with captions, one per language. It sits second.
@@ -568,7 +568,7 @@ export const PROJECTS: Project[] = [
     id: 'eponk',
     name: 'ePonk',
     tagline:
-      'A program for cabinet makers that takes a kitchen or a wardrobe from the room plan to the workshop. Change one size and the 3D view, the parts list, the cutting plan, the drawings and the price all follow. It shows how each cabinet goes together step by step and draws a realistic picture for the customer in one click. It works offline. The link opens it right in the browser, in Czech, with invented jobs and a guided tour of 48 stops; only backups, the hand-over to Optimik and pictures through Blender need the installed program.',
+      'A program for cabinet makers that takes a kitchen or a wardrobe from the room plan to the workshop. Change one size and the 3D view, the parts list, the cutting plan, the drawings and the price all follow. It shows how each cabinet goes together step by step and draws a realistic picture for the customer in one click. The link opens a demo in the browser, in Czech; the installed program has all the functions.',
     stack: ['Electron', 'React', 'TypeScript', 'Three.js', 'SQLite'],
     era: 'claude',
     link: { href: 'https://eponk.svobodamartin.dev/', display: 'eponk.svobodamartin.dev' },

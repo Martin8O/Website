@@ -11,7 +11,7 @@ Short, dated records of *why*. Newest on top. Detail in the linked history/notes
    real program, sped up and marked so. The offer, the price and
    the picture are the program's own output; only the assembly of one cabinet comes from another sample.
 3. **Numbers are rounded down** ("40+", "650+", "more than 2 million"), so they stay true while the games grow.
-4. **The card says what the browser version lacks** (backups, the hand-over to Optimik, pictures through Blender).
+4. **The card calls the browser version a demo** and says that the installed program has all the functions.
 5. **The changelog runs from the newest entry to the oldest;** a new milestone goes to the top, a test holds the order.
 6. **A line break in a card's text starts a new line** (`white-space: pre-line`).
 

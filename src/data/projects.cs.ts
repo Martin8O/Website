@@ -121,7 +121,7 @@ export const PROJECT_COPY_CS: Record<string, ProjectCopy> = {
   },
   eponk: {
     tagline:
-      'Program pro truhláře, který dovede kuchyň nebo skříň od plánu místnosti až do dílny. Změníte jeden rozměr a přizpůsobí se 3D pohled, kusovník, řezný plán, výkresy i cena. Krok za krokem ukáže, jak se která skříňka skládá, a na jedno kliknutí nakreslí realistický obrázek pro zákazníka. Funguje bez internetu. Odkaz ho otevře přímo v prohlížeči, s vymyšlenými zakázkami a průvodcem o 48 zastaveních; jen zálohy, předávání do Optimiku a obrázky přes Blender potřebují instalaci.',
+      'Program pro truhláře, který dovede kuchyň nebo skříň od plánu místnosti až do dílny. Změníte jeden rozměr a přizpůsobí se 3D pohled, kusovník, řezný plán, výkresy i cena. Krok za krokem ukáže, jak se která skříňka skládá, a na jedno kliknutí nakreslí realistický obrázek pro zákazníka. Odkaz otevře ukázku v prohlížeči, všechny funkce má program až po instalaci.',
   },
   'this-site': {
     name: 'Tento web',
