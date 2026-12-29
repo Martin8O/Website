@@ -113,6 +113,16 @@ export const PROJECT_COPY_CS: Record<string, ProjectCopy> = {
     tagline:
       'Z jediné fotky otexturovaný 3D model a soubor pro 3D tisk, lokálně na jedné GPU a zcela offline. Vlastní GUI: pět úrovní kvality od minutového náhledu po Max (až 10 minut), živý průběh, tři pokusy vedle sebe, předělání jedné vyznačené části beze změny zbytku, odlehčená kopie pro web a dávky více modelů za sebou, třeba přes noc. Staví na open-source základech TRELLIS.2 od Microsoftu.',
   },
+  games: {
+    name: 'Souostroví her',
+    tagline:
+      '40+ her, 650+ úrovní, 10 jazyků. Jedenáct 3D ostrovů, které se hrají rovnou v prohlížeči: vláčky, závody nočním městem, záchrana ve vesmíru, ponorka v hlubinách, kulička v oblacích, logické hlavolamy a více než 2 miliony šachových puzzle. Děti si při hraní procvičí počítání, písmena, hodiny i první programování a u těžších logických her se zapotí i dospělí.\nOvládání dotykem, klávesnicí i herním ovladačem. Zdarma, bez reklam a bez registrace.',
+    link: { href: 'https://hry.svobodamartin.dev', display: 'hry.svobodamartin.dev' },
+  },
+  eponk: {
+    tagline:
+      'Program pro truhláře, který dovede kuchyň nebo skříň od plánu místnosti až do dílny. Změníte jeden rozměr a přizpůsobí se 3D pohled, kusovník, řezný plán, výkresy i cena. Krok za krokem ukáže, jak se která skříňka skládá, a na jedno kliknutí nakreslí realistický obrázek pro zákazníka. Funguje bez internetu. Odkaz ho otevře přímo v prohlížeči, s vymyšlenými zakázkami a průvodcem o 48 zastaveních; jen zálohy, předávání do Optimiku a obrázky přes Blender potřebují instalaci.',
+  },
   'this-site': {
     name: 'Tento web',
     tagline:

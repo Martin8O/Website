@@ -253,7 +253,7 @@ export const TEST_MANIFEST: TestFileEntry[] = [
   {
     file: "src/data/changelog.test.ts",
     tests: [
-      "changelog data > is in chronological order",
+      "changelog data > runs from the newest to the oldest",
       "changelog data > has unique ids and ISO dates",
       "changelog data > only ever links out over https",
       "changelog data > translates every entry to Czech without losing one",

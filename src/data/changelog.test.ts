@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { CHANGELOG, changelogFor, formatChangelogDate } from './changelog'
 
 describe('changelog data', () => {
-  it('is in chronological order', () => {
+  it('runs from the newest to the oldest', () => {
     const dates = CHANGELOG.map((e) => e.date)
-    expect([...dates].sort()).toEqual(dates)
+    expect([...dates].sort().reverse()).toEqual(dates)
   })
 
   it('has unique ids and ISO dates', () => {

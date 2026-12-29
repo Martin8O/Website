@@ -4,6 +4,19 @@ Short, dated records of *why*. Newest on top. Detail in the linked history/notes
 
 ---
 
+### ADR-117 — Game Islands and ePonk join the work list; the changelog runs newest first (2026-12-29)
+1. **Two cards at the front:** Game Islands (1) and ePonk (2); every other card moves two places back. The games link leads
+   Czech visitors to `hry.` and English ones to `games.`; both open the same portal.
+2. **Clips per language:** the games play a 35 s cut of their own promo, ePonk a 32 s recording of one invented job in the
+   real program, sped up and marked so. The offer, the price and
+   the picture are the program's own output; only the assembly of one cabinet comes from another sample.
+3. **Numbers are rounded down** ("40+", "650+", "more than 2 million"), so they stay true while the games grow.
+4. **The card says what the browser version lacks** (backups, the hand-over to Optimik, pictures through Blender).
+5. **The changelog runs from the newest entry to the oldest;** a new milestone goes to the top, a test holds the order.
+6. **A line break in a card's text starts a new line** (`white-space: pre-line`).
+
+Tests stay at 415.
+
 ### ADR-116 — Tinted clouds are freed when their scene is left behind (2026-12-26)
 1. **Why:** every scene keeps its own tinted copies of the cloud pictures (ADR-112), and they stayed in memory for the whole
    visit, long after the last cloud.

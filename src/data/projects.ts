@@ -200,7 +200,7 @@ export const PROJECTS: Project[] = [
     live: true,
     status: 'Not yet in the store',
     build: { days: 3, commits: 19 },
-    workOrder: 18,
+    workOrder: 20,
     window: { tint: CYAN, kind: 'blocklist', shot: 'clearfeed', cropX: 0.08 },
   },
   {
@@ -217,7 +217,7 @@ export const PROJECTS: Project[] = [
     live: true,
     badge: 'COLLAB',
     build: { days: 11, commits: 53 },
-    workOrder: 8,
+    workOrder: 10,
     window: { tint: VIOLET, kind: 'fund', shot: 'tenovice', cropY: 0.13 },
   },
   {
@@ -231,7 +231,7 @@ export const PROJECTS: Project[] = [
     repo: 'https://github.com/Martin8O/Registrace',
     live: true,
     build: { days: 27, commits: 109 },
-    workOrder: 11,
+    workOrder: 13,
     window: { tint: MAGENTA, kind: 'form', shot: 'registrace' },
   },
   {
@@ -246,7 +246,7 @@ export const PROJECTS: Project[] = [
     live: true,
     status: 'Runs locally — no hosted demo',
     build: { days: 27, commits: 122 },
-    workOrder: 5,
+    workOrder: 7,
     window: { tint: CORAL, kind: 'anim', shot: 'rllab', aspect: 0.58 },
   },
   {
@@ -260,7 +260,7 @@ export const PROJECTS: Project[] = [
     live: true,
     status: 'Porting to Android',
     build: { days: 10, commits: 42 },
-    workOrder: 14,
+    workOrder: 16,
     window: { tint: MINT, kind: 'graph' },
   },
   // No `window` block — the dev scene keeps its five windows; this one IS the
@@ -276,7 +276,7 @@ export const PROJECTS: Project[] = [
     repo: 'https://github.com/Martin8O/Website',
     live: true,
     build: { days: 4, commits: 32 },
-    workOrder: 9,
+    workOrder: 11,
   },
   // The Claude month's outlier: not an app at all, but a novel — written by an
   // AI inside a system built for it. No `window` block (the dev scene keeps its
@@ -300,7 +300,7 @@ export const PROJECTS: Project[] = [
     },
     live: true,
     build: { days: 4.5, commits: 70 },
-    workOrder: 15,
+    workOrder: 17,
   },
   // The first one that has to be right about the real world: it warns a town
   // about weather that is either coming or isn't. No `window` block (the dev
@@ -317,7 +317,7 @@ export const PROJECTS: Project[] = [
     repo: 'https://github.com/Martin8O/Bourky',
     live: true,
     build: { days: 3, commits: 41 },
-    workOrder: 12,
+    workOrder: 14,
   },
   // Storm Watch's small sibling: the same many-models-one-honest-number idea,
   // turned from warning a town to telling one rider whether to go out, and on
@@ -337,7 +337,7 @@ export const PROJECTS: Project[] = [
     repo: 'https://github.com/Martin8O/kiteseason',
     live: true,
     build: { days: 1, commits: 4 },
-    workOrder: 13,
+    workOrder: 15,
   },
   // A clinic's own site, rebuilt from scratch after a rebrand, replacing the
   // 2022 site that sits in the pre-Claude list (`rrcentrum`). Czech-only, so
@@ -357,7 +357,7 @@ export const PROJECTS: Project[] = [
     link: { href: 'https://rrfyzio.cz', display: 'rrfyzio.cz' },
     live: true,
     build: { days: 15, commits: 69 },
-    workOrder: 2,
+    workOrder: 4,
   },
   // A plugin for a game, not a web app: it runs inside EDMarketConnector next
   // to Elite Dangerous and opens its big window as a local browser page. The
@@ -378,7 +378,7 @@ export const PROJECTS: Project[] = [
     link: { href: 'https://github.com/Martin8O/ED-Multitool', display: 'github.com/Martin8O/ED-Multitool' },
     live: true,
     build: { days: 5, commits: 59 },
-    workOrder: 10,
+    workOrder: 12,
   },
   // The Claude month's second novel — and the harder of the two, because
   // nothing about its world was already known: Unplottable borrowed a canon,
@@ -401,7 +401,7 @@ export const PROJECTS: Project[] = [
     },
     live: true,
     build: { days: 2, commits: 6 },
-    workOrder: 16,
+    workOrder: 18,
   },
   // The Claude month's third novel, and the one written in a language the
   // repository never translates out of: Russian from the first sentence. Where
@@ -426,7 +426,7 @@ export const PROJECTS: Project[] = [
     },
     live: true,
     build: { days: 4, commits: 14 },
-    workOrder: 17,
+    workOrder: 19,
   },
   // A family history built from parish registers. The real family stays in a
   // private repo; what the public sees is a separate copy of the engine with
@@ -450,7 +450,7 @@ export const PROJECTS: Project[] = [
     repo: 'https://github.com/Martin8O/rodokmen-genealogy',
     live: true,
     build: { days: 3, commits: 125 },
-    workOrder: 6,
+    workOrder: 8,
   },
   // A desktop app, not a web page: it runs on the user's own Windows PC and
   // opens its window in the browser. The repo IS the home (the download lives
@@ -470,7 +470,7 @@ export const PROJECTS: Project[] = [
     link: { href: 'https://github.com/Martin8O/talksubs', display: 'github.com/Martin8O/talksubs' },
     live: true,
     build: { days: 4, commits: 32 },
-    workOrder: 7,
+    workOrder: 9,
   },
   // A demo website for a small joinery workshop. The business on the public
   // preview is made up (name, phone, e-mail, ID, town) and the site says so;
@@ -478,8 +478,8 @@ export const PROJECTS: Project[] = [
   // badge says it on the card too. Its card shows the homepage intro
   // itself — the rendered kitchen assembling — as a looping clip, with the
   // finished kitchen as the still (reduced motion, before the clip decodes).
-  // Czech-only site → one set for both languages. It sits third, after RR Fyzio
-  // centrum — in the panel's first row on desktop.
+  // Czech-only site → one set for both languages. It sits fifth,
+  // after RR Fyzio centrum.
   // `build` = the 2 author-local days (10 – 11 Nov 2026) and all 16 commits.
   {
     id: 'kuchyne',
@@ -492,13 +492,13 @@ export const PROJECTS: Project[] = [
     live: true,
     badge: 'DEMO',
     build: { days: 2, commits: 16 },
-    workOrder: 3,
+    workOrder: 5,
   },
   // A language tutor's own website, rebuilt from scratch to replace her old
   // WordPress site. The repo is private (the content, photos and brand belong
   // to her) → no `repo`. Trilingual site → one shot per language, the live
   // home page's first screen. No `window`
-  // block; it sits fourth in the Work panel, right after Kuchyně.
+  // block; it sits sixth in the Work panel, right after Kuchyně.
   // `build` = the 12 author-local days (4 – 27 Oct 2026) and 47 commits up to
   // and including the launch on its own domain — the later dependency and
   // review upkeep is not the build (the TalkSubs rule).
@@ -512,15 +512,15 @@ export const PROJECTS: Project[] = [
     link: { href: 'https://alexstudy.online', display: 'alexstudy.online' },
     live: true,
     build: { days: 12, commits: 47 },
-    workOrder: 4,
+    workOrder: 6,
   },
   // Microsoft's TRELLIS.2 (photo → textured 3D model) made to run on one
   // 12 GB home graphics card, with its own engine and GUI on top.
   // The repo IS the home (it runs locally — no hosted demo) → no separate
   // `repo`; the tagline names the upstream model it is built on. Its card plays one real result next to the
   // photo it came from: a baroque St Joseph with the young Jesus from a town
-  // column, Max quality, 4 min 17 s on the card (peak 11.7 GB). It sits first in the Work
-  // panel, so its clip is playing the moment the panel opens.
+  // column, Max quality, 4 min 17 s on the card (peak 11.7 GB). It sits third in
+  // the Work panel.
   // `build` = the 8 author-local days (7 – 12, 23, 24 Nov 2026) and 23 commits
   // of the private working repo up to and including the public release — the
   // public repo is a single-commit export of it (the TalkSubs rule).
@@ -534,7 +534,47 @@ export const PROJECTS: Project[] = [
     link: { href: 'https://github.com/Martin8O/Trellis-2-local', display: 'github.com/Martin8O/Trellis-2-local' },
     live: true,
     build: { days: 8, commits: 23 },
+    workOrder: 3,
+  },
+  // The games portal on its own address under this domain. English visitors get
+  // `games.`; the Czech card links `hry.`, which opens the same portal in Czech.
+  // The source stays private → no `repo`. Its card plays a 35 s cut of the
+  // games' own promo with the current counts, one per language. It sits first
+  // in the Work panel.
+  // Games: nine islands are one game each, the island of inventions holds 29
+  // machines (25 outside Czech) and the observatory 11 kinds of puzzle = 49
+  // (45), shown as "40+". Levels: 666, shown as "650+".
+  // `build` = the 7 author-local days (23 – 29 Dec 2026) and 876 commits up to
+  // and including the version that was live when the card was added.
+  {
+    id: 'games',
+    name: 'Game Islands',
+    tagline:
+      '40+ games, 650+ levels, 10 languages. Eleven 3D islands, played right in the browser: toy trains, a race through a city at night, a rescue in space, a submarine in the deep, a marble run in the clouds, logic puzzles and more than 2 million chess puzzles. Children practise counting, foreign words, telling the time and first coding along the way, and the harder logic games make adults sweat too.\nTouch, keyboard or controller. Free, no ads, no accounts.',
+    stack: ['Three.js', 'TypeScript', 'Rapier', 'Blender', 'Cloudflare Workers'],
+    era: 'claude',
+    link: { href: 'https://games.svobodamartin.dev', display: 'games.svobodamartin.dev' },
+    live: true,
+    build: { days: 7, commits: 876 },
     workOrder: 1,
+  },
+  // A program for cabinet makers — the link runs it in the browser
+  // on invented jobs, without backups, the hand-over to Optimik and Blender pictures.
+  // The repo is private → no `repo`. The program is Czech only; its card plays
+  // a clip of it with captions, one per language. It sits second.
+  // `build` = the 8 author-local days (19 – 26 Dec 2026) and 316 commits up to
+  // the state the web version was built from.
+  {
+    id: 'eponk',
+    name: 'ePonk',
+    tagline:
+      'A program for cabinet makers that takes a kitchen or a wardrobe from the room plan to the workshop. Change one size and the 3D view, the parts list, the cutting plan, the drawings and the price all follow. It shows how each cabinet goes together step by step and draws a realistic picture for the customer in one click. It works offline. The link opens it right in the browser, in Czech, with invented jobs and a guided tour of 48 stops; only backups, the hand-over to Optimik and pictures through Blender need the installed program.',
+    stack: ['Electron', 'React', 'TypeScript', 'Three.js', 'SQLite'],
+    era: 'claude',
+    link: { href: 'https://eponk.svobodamartin.dev/', display: 'eponk.svobodamartin.dev' },
+    live: true,
+    build: { days: 8, commits: 316 },
+    workOrder: 2,
   },
 ]
 

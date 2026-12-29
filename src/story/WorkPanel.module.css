@@ -274,6 +274,8 @@
      and line up across neighbouring cards. No hyphenation — split words
      at line ends read badly, esp. on narrow phones. */
   text-align: justify;
+  /* A line break in the text starts a new line on the card. */
+  white-space: pre-line;
   flex: 1;
   color: color-mix(in srgb, var(--fg) 78%, transparent);
 }

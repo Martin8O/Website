@@ -130,6 +130,28 @@ export const PROJECT_SHOTS: Record<string, ProjectShot[]> = {
   // ornate base is cut away just below the figures' feet, leaving the thin slab
   // they stand on; the figures themselves are untouched. The poster is the first frame — the model seen
   // from the photo's own angle.
+  // A 35 s cut of the games' own promo, composed again from its recorded
+  // pictures with the current counts (11 islands, 40+ games, 650+ levels, 10 languages) and
+  // the address of each language. 760 px, no sound.
+  // The poster is the archipelago.
+  'games': [
+    { url: '/games-islands.mp4', aspect: 1.776, poster: '/shots/games-0.jpg' },
+  ],
+  'games.cs': [
+    { url: '/games-islands_cs.mp4', aspect: 1.776, poster: '/shots/games_cs-0.jpg' },
+  ],
+  // A whole invented job, recorded click by click in the public browser demo
+  // and played faster (the clip says so): a room from a sketch, the kitchen the
+  // program proposes, colours and floor, the doors, every part, one cabinet put
+  // together, the parts list, the cutting plan, a drawing, the price and offer,
+  // and the realistic picture the program draws of it. In the program's night
+  // colours, captions per language. The poster is the finished picture.
+  'eponk': [
+    { url: '/eponk.mp4', aspect: 1.5, poster: '/shots/eponk-0.jpg' },
+  ],
+  'eponk.cs': [
+    { url: '/eponk_cs.mp4', aspect: 1.5, poster: '/shots/eponk_cs-0.jpg' },
+  ],
   'trellis': [
     { url: '/trellis-joseph.mp4', aspect: 1.667, poster: '/shots/trellis-0.jpg' },
   ],
