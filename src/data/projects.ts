@@ -537,7 +537,7 @@ export const PROJECTS: Project[] = [
     workOrder: 3,
   },
   // The games portal on its own address under this domain. English visitors get
-  // `games.`; the Czech card links `hry.`, which opens the same portal in Czech.
+  // `islands.`; the Czech card links `ostrovy.`, which opens the same portal in Czech.
   // The source stays private → no `repo`. Its card plays a 35 s cut of the
   // games' own promo with the current counts, one per language. It sits first
   // in the Work panel.
@@ -548,12 +548,12 @@ export const PROJECTS: Project[] = [
   // and including the version that was live when the card was added.
   {
     id: 'games',
-    name: 'Game Islands',
+    name: 'Islands',
     tagline:
       '40+ games, 650+ levels, 10 languages. Eleven 3D islands, played right in the browser: toy trains, a race through a city at night, a rescue in space, a submarine in the deep, a marble run in the clouds, logic puzzles and more than 2 million chess puzzles. Children practise counting, foreign words, telling the time and first coding along the way, and the harder logic games make adults sweat too.\nTouch, keyboard or controller. Free, no ads, no accounts.',
     stack: ['Three.js', 'TypeScript', 'Rapier', 'Blender', 'Cloudflare Workers'],
     era: 'claude',
-    link: { href: 'https://games.svobodamartin.dev', display: 'games.svobodamartin.dev' },
+    link: { href: 'https://islands.svobodamartin.dev', display: 'islands.svobodamartin.dev' },
     live: true,
     build: { days: 7, commits: 876 },
     workOrder: 1,
