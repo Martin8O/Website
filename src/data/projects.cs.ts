@@ -116,7 +116,7 @@ export const PROJECT_COPY_CS: Record<string, ProjectCopy> = {
   games: {
     name: 'Ostrovy',
     tagline:
-      '40+ her, 650+ úrovní, 10 jazyků. Jedenáct 3D ostrovů, které se hrají rovnou v prohlížeči: vláčky, závody nočním městem, záchrana ve vesmíru, ponorka v hlubinách, kulička v oblacích, logické hlavolamy a více než 2 miliony šachových puzzle. Děti si při hraní procvičí počítání, písmena, hodiny i první programování a u těžších logických her se zapotí i dospělí.\nOvládání dotykem, klávesnicí i herním ovladačem. Zdarma, bez reklam a bez registrace.',
+      '40+ her, 750+ úrovní, 10 jazyků. Jedenáct 3D ostrovů, které se hrají rovnou v prohlížeči: vláčky, závody nočním městem, záchrana ve vesmíru, ponorka v hlubinách, kulička v oblacích, logické hlavolamy a více než 2 miliony šachových puzzle. Děti si při hraní procvičí počítání, písmena, hodiny i první programování a u těžších logických her se zapotí i dospělí.\nOvládání dotykem, klávesnicí i herním ovladačem. Zdarma, bez reklam a bez registrace.',
     link: { href: 'https://ostrovy.svobodamartin.dev', display: 'ostrovy.svobodamartin.dev' },
   },
   eponk: {

@@ -543,14 +543,14 @@ export const PROJECTS: Project[] = [
   // in the Work panel.
   // Games: nine islands are one game each, the island of inventions holds 29
   // machines (25 outside Czech) and the observatory 11 kinds of puzzle = 49
-  // (45), shown as "40+". Levels: 666, shown as "650+".
+  // (45), shown as "40+". Levels: 763 (31 Dec 2026), shown as "750+".
   // `build` = the 7 author-local days (23 – 29 Dec 2026) and 876 commits up to
   // and including the version that was live when the card was added.
   {
     id: 'games',
     name: 'Islands',
     tagline:
-      '40+ games, 650+ levels, 10 languages. Eleven 3D islands, played right in the browser: toy trains, a race through a city at night, a rescue in space, a submarine in the deep, a marble run in the clouds, logic puzzles and more than 2 million chess puzzles. Children practise counting, foreign words, telling the time and first coding along the way, and the harder logic games make adults sweat too.\nTouch, keyboard or controller. Free, no ads, no accounts.',
+      '40+ games, 750+ levels, 10 languages. Eleven 3D islands, played right in the browser: toy trains, a race through a city at night, a rescue in space, a submarine in the deep, a marble run in the clouds, logic puzzles and more than 2 million chess puzzles. Children practise counting, foreign words, telling the time and first coding along the way, and the harder logic games make adults sweat too.\nTouch, keyboard or controller. Free, no ads, no accounts.',
     stack: ['Three.js', 'TypeScript', 'Rapier', 'Blender', 'Cloudflare Workers'],
     era: 'claude',
     link: { href: 'https://islands.svobodamartin.dev', display: 'islands.svobodamartin.dev' },

@@ -131,7 +131,7 @@ export const PROJECT_SHOTS: Record<string, ProjectShot[]> = {
   // they stand on; the figures themselves are untouched. The poster is the first frame — the model seen
   // from the photo's own angle.
   // A 35 s cut of the games' own promo, composed again from its recorded
-  // pictures with the current counts (11 islands, 40+ games, 650+ levels, 10 languages) and
+  // pictures with the current counts (11 islands, 40+ games, 750+ levels, 10 languages) and
   // the address of each language. 760 px, no sound.
   // The poster is the archipelago.
   'games': [

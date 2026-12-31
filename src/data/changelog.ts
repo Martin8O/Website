@@ -45,7 +45,7 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
     // The Bouřky split: the Czech title carries the name, the English one
     // the function (`changelog.test.ts` asserts the CS overlay differs).
     title: 'Eleven islands of games in the clouds',
-    body: 'Islands: 40+ games, 650+ levels, 10 languages. Eleven 3D islands in the browser for children and adults, from toy trains and a race through a city at night to chess and logic puzzles. Free, no ads, no accounts. Seven days from the first commit.',
+    body: 'Islands: 40+ games, 750+ levels, 10 languages. Eleven 3D islands in the browser for children and adults, from toy trains and a race through a city at night to chess and logic puzzles. Free, no ads, no accounts. Seven days from the first commit.',
     link: { href: 'https://islands.svobodamartin.dev', display: 'islands.svobodamartin.dev' },
   },
   {
@@ -245,7 +245,7 @@ const CHANGELOG_COPY_CS: Record<string, Pick<ChangelogEntry, 'title' | 'body' | 
   },
   games: {
     title: 'Ostrovy',
-    body: '40+ her, 650+ úrovní, 10 jazyků. Jedenáct 3D ostrovů v prohlížeči pro děti i dospělé, od vláčků a závodů nočním městem po šachy a logické hlavolamy. Zdarma, bez reklam a bez registrace. Od prvního commitu za sedm dní.',
+    body: '40+ her, 750+ úrovní, 10 jazyků. Jedenáct 3D ostrovů v prohlížeči pro děti i dospělé, od vláčků a závodů nočním městem po šachy a logické hlavolamy. Zdarma, bez reklam a bez registrace. Od prvního commitu za sedm dní.',
     link: { href: 'https://ostrovy.svobodamartin.dev', display: 'ostrovy.svobodamartin.dev' },
   },
   eponk: {
