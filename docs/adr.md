@@ -4,6 +4,11 @@ Short, dated records of *why*. Newest on top. Detail in the linked history/notes
 
 ---
 
+### ADR-118 — The site icon is the jet of the signature (2027-01-01)
+`favicon.svg` and `apple-touch-icon.png` show the jet that already signs the author's other sites; the delta of ADR-057 is gone.
+Colours stay: orange `#F7931A` on `#06070a`. *Why:* one mark everywhere. A thin outline in the same colour keeps the long nose
+visible at 16 px; without it the nose was one broken pixel wide. The address carries `?v=2`, so browsers fetch the new one.
+
 ### ADR-117 — Game Islands and ePonk join the work list; the changelog runs newest first (2026-12-29)
 1. **Two cards at the front:** Game Islands (1) and ePonk (2); every other card moves two places back. The games link leads
    Czech visitors to `hry.` and English ones to `games.`; both open the same portal.
